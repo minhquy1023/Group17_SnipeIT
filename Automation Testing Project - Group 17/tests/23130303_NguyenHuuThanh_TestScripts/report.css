@@ -1,0 +1,51 @@
+body,
+a,
+#results-table,
+.filters button,
+.collapse button,
+.collapsible td:not(.col-links):hover::after,
+#environment-header h2:hover::after,
+#environment-header.collapsed h2:hover::after {
+  color: #555d66;
+}
+
+.filters button:hover,
+.collapse button:hover {
+  color: #30363d;
+}
+
+span.skipped,
+span.xfailed,
+span.rerun,
+span.retried,
+.skipped .col-result,
+.xfailed .col-result,
+.rerun .col-result,
+.retried .col-result {
+  color: #805000;
+}
+
+span.error,
+span.failed,
+span.xpassed,
+.error .col-result,
+.failed .col-result,
+.xpassed .col-result {
+  color: #a33122;
+}
+
+div.media {
+  box-sizing: border-box;
+  height: auto;
+  min-height: 240px;
+  padding: 8px;
+}
+
+.summary__reload__button {
+  background-color: #2e7137;
+  padding: 8px 12px;
+}
+
+.summary__reload__button:hover {
+  background-color: #255c2c;
+}
