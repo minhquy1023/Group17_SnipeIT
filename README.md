@@ -21,7 +21,7 @@ Nhóm kiểm thử website quản lý tài sản CNTT **Snipe-IT** theo quy trì
 |---|---|
 | Hệ thống | Snipe-IT – phần mềm mã nguồn mở quản lý tài sản CNTT |
 | Website | https://demo.snipeitapp.com |
-| Phiên bản | v8.8.4-pre build 26409 (kiểm tra 14/11/2026); trước đó v8.8.3 build 26143 |
+| Phiên bản | v8.8.6 build 27220 (kiểm tra 04/12/2026); trước đó v8.8.4-pre build 26409 |
 | Tài khoản | `admin` / `password` (Super Admin), `testuser` / `password` (người dùng thường) – tài khoản công khai của bản demo |
 | Tài liệu | https://snipe-it.readme.io |
 

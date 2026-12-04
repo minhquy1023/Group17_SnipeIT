@@ -1,6 +1,6 @@
 # Automation Testing Project - Group 17
 
-Project automation test hệ thống **Snipe-IT** (https://demo.snipeitapp.com, phiên bản v8.8.4-pre) của Nhóm 17, môn Kiểm thử phần mềm – Trường ĐH Nông Lâm TP.HCM. Project tích hợp script của 5 thành viên thành một Test Suite chạy được bằng một lệnh.
+Project automation test hệ thống **Snipe-IT** (https://demo.snipeitapp.com, phiên bản v8.8.6) của Nhóm 17, môn Kiểm thử phần mềm – Trường ĐH Nông Lâm TP.HCM. Project tích hợp script của 5 thành viên thành một Test Suite chạy được bằng một lệnh.
 
 Công cụ: Python 3.12 + pytest + Playwright (trình duyệt Chromium).
 
@@ -24,7 +24,7 @@ Automation Testing Project - Group 17/
 | `23130138_TaVanHuy_TestScripts` | Tạ Văn Huy | Accessory, Consumable, Component |
 | `21130420_BuiTrongLinh_TestScripts` | Bùi Trọng Linh | User, Department, Location |
 
-Trong thời gian chuyển đổi, `pytest.ini` tìm test ở cả `test-scripts/` và `tests/` (thư mục cũ); khi mọi thành viên đã chuyển file, thư mục `tests/` được xóa.
+`pytest.ini` tìm test trong thư mục `test-scripts/`. Thư mục `tests/` cũ đã được xóa sau khi mọi thành viên chuyển file sang `test-scripts/`.
 
 ## Cài đặt (làm một lần)
 
