@@ -4,17 +4,17 @@ Nhom 17 - 21130420 - Bui Trong Linh - Nhom chuc nang D (Con nguoi va to chuc)
 Website: https://demo.snipeitapp.com (khao sat lai ngay 04/12/2026: v8.8.5 build 27186)
 Cong cu: Python 3.12 + pytest + Playwright
 
-Cach chay (dung trong thu muc project, Terminal phai hien (.venv)):
-    python -m pytest tests/test_21130420_BuiTrongLinh.py -v
+Cach chay (dung trong thu muc "Automation Testing Project - Group 17", Terminal phai hien (.venv)):
+    python -m pytest test-scripts/21130420_BuiTrongLinh_TestScripts -v
 Chay rieng 1 chuc nang:
-    python -m pytest tests/test_21130420_BuiTrongLinh.py -k location -v
-    python -m pytest tests/test_21130420_BuiTrongLinh.py -k department -v
-    python -m pytest tests/test_21130420_BuiTrongLinh.py -k user -v
+    python -m pytest test-scripts/21130420_BuiTrongLinh_TestScripts -k location -v
+    python -m pytest test-scripts/21130420_BuiTrongLinh_TestScripts -k department -v
+    python -m pytest test-scripts/21130420_BuiTrongLinh_TestScripts -k user -v
 Chay rieng 1 test case, vi du [Location-7]:
-    python -m pytest tests/test_21130420_BuiTrongLinh.py -k location_07 --headed --slowmo 500 -v
+    python -m pytest test-scripts/21130420_BuiTrongLinh_TestScripts -k location_07 --headed --slowmo 500 -v
 
-Moi ham test ung voi 1 test case trong file TestCases/Group17_21130420_BuiTrongLinh.xlsx
-(test_location_07_... = [Location-7], test_user_14_... = [User-14]).
+Moi ham test ung voi 1 test case trong sheet 21130420_Linh (Group17_TestCases) va
+TestCases/Group17_21130420_BuiTrongLinh.xlsx (test_location_07_... = 21130420-LOC-07).
 
 Ghi chu khi viet lai (04/12):
 - Ban ASM8 bam nut Save bang selector "form button[type='submit']" + .first, trung nut
