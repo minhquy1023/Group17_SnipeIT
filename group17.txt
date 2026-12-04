@@ -1,0 +1,35 @@
+GROUP 17 - SOFTWARE TESTING FINAL PROJECT (ASM10)
+Website kiem thu: Snipe-IT (IT Asset Management)
+Truong DH Nong Lam TP.HCM - GVHD: Tran Thi Thanh Nga
+
+1. GitHub Repository URL
+https://github.com/minhquy1023/Group17_SnipeIT
+
+2. Google Sheets - Test Cases (Function Analysis, Test Scenarios, Test Cases)
+https://docs.google.com/spreadsheets/d/1dJQnahJ38jfQl0xk6NNlNQSWni9ut0isIWfG2f2mJfI/edit?usp=sharing
+   Function Analysis (Google Docs, link o sheet dau tien cua file Test Cases):
+   https://docs.google.com/document/d/1ll5_DEO3JNx2UQpl2p9elHtkxWnCzWqSSbzzSImbk2Y/edit?usp=sharing
+
+3. Google Sheets - Task Assignment & Progress URL
+https://docs.google.com/spreadsheets/d/1fsDwdkTn11zkvhORZrL1wFXIPE_rc6UFTVUsZsAjWFY/edit?usp=sharing
+
+4. Google Sheets - Defect List URL (Group17_Defects)
+https://docs.google.com/spreadsheets/d/1N6AaOrvvVaekbdl0Axt2ezEgnnlVvckIY3g91re0HLk/edit?usp=sharing
+
+5. Google Slides - Final Presentation URL
+https://docs.google.com/presentation/d/1lUFSFHGNH-gCtf0okNtGWDFa6gz4KuhrktJ_11ZiRj4/edit?usp=sharing
+
+6. Google Drive - Test Report & Evidence URL
+https://drive.google.com/drive/folders/1s0tYgL1PJF0khM2Is8-SrTdPEkymRROx?usp=sharing
+
+7. Website URL duoc lua chon de kiem thu
+https://demo.snipeitapp.com
+
+8. Danh sach thanh vien va GitHub Username
+| STT | MSSV     | Ho ten           | Vai tro     | GitHub Username | Chuc nang phu trach                       |
+|-----|----------|------------------|-------------|-----------------|-------------------------------------------|
+| 1   | 21130507 | Trinh Minh Quy   | Nhom truong | minhquy1023     | Categories, Manufacturers, Suppliers      |
+| 2   | 23130056 | Pham Huu Dat     | Thanh vien  | emDatdepzaii    | Licenses, Predefined Kits, Custom Fields  |
+| 3   | 23130303 | Nguyen Huu Thanh | Thanh vien  | H-thanh0603     | Assets, Checkout/Checkin, Asset Models    |
+| 4   | 23130138 | Ta Van Huy       | Thanh vien  | 23130138        | Accessories, Consumables, Components      |
+| 5   | 21130420 | Bui Trong Linh   | Thanh vien  | linhbuitrong    | Users, Departments, Locations             |

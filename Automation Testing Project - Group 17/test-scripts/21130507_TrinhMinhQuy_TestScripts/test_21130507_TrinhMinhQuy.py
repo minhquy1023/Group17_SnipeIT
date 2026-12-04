@@ -1,7 +1,7 @@
 """
-ASM8 - Automation test 3 chuc nang: Categories, Manufacturers, Suppliers - Snipe-IT
+ASM10 - Automation test 3 chuc nang: Categories, Manufacturers, Suppliers - Snipe-IT
 Nhom 17 - 21130507 - Trinh Minh Quy - Nhom chuc nang E (Danh muc nen)
-Website: https://demo.snipeitapp.com (Snipe-IT v8.8.3)
+Website: https://demo.snipeitapp.com (Snipe-IT v8.8.3, kiem tra lai tren v8.8.4-pre)
 Cong cu: Python 3.12 + pytest + Playwright
 
 Ban tich hop vao "Automation Testing Project - Group 17" tu script ASM7
@@ -11,11 +11,11 @@ Ban tich hop vao "Automation Testing Project - Group 17" tu script ASM7
 - Noi dung cac test case giu nguyen
 
 Cach chay (dung trong thu muc project, Terminal phai hien (.venv)):
-    python -m pytest tests/test_21130507_TrinhMinhQuy.py -v
+    python -m pytest test-scripts/21130507_TrinhMinhQuy_TestScripts/test_21130507_TrinhMinhQuy.py -v
 Chay rieng 1 chuc nang:
-    python -m pytest tests/test_21130507_TrinhMinhQuy.py -k manufacturer -v
+    python -m pytest test-scripts/21130507_TrinhMinhQuy_TestScripts/test_21130507_TrinhMinhQuy.py -k manufacturer -v
 Chay rieng 1 test case, vi du [Supplier-3]:
-    python -m pytest tests/test_21130507_TrinhMinhQuy.py -k supplier_03 --headed -v
+    python -m pytest test-scripts/21130507_TrinhMinhQuy_TestScripts/test_21130507_TrinhMinhQuy.py -k supplier_03 --headed -v
 
 Moi ham test ung voi 1 test case trong file Group17_21130507_TrinhMinhQuy.xlsx
 (test_category_03_... = [Category-3], test_manufacturer_03_... = [Manufacturer-3]).
@@ -1263,10 +1263,10 @@ def test_manufacturer_24_delete_used_by_accessory(page: Page, man_created, acc_c
     assert expected in message, f"Thong bao thuc te: {message}"
 
 
-@pytest.mark.xfail(reason="Cho xac nhan o Q&A: khao sat ngay 28/10 he thong cho xoa duoc", strict=False)
 def test_manufacturer_25_delete_used_by_asset_model(page: Page, man_created, man_models):
-    """[Manufacturer-25] Xoa nha san xuat dang duoc mau tai san su dung (cho Q&A).
-    Danh dau xfail: neu he thong cho xoa, pytest bao XFAIL (khong tinh la loi)."""
+    """[Manufacturer-25] Xoa nha san xuat dang duoc mau tai san su dung.
+    Ky vong FAILED: he thong cho xoa, Asset Model mat nha san xuat (Defect G17-21130507-04,
+    xac minh 3/3 o ASM9). KHONG sua cau ky vong de test Passed."""
     name = unique_name("Lenovo")
     model = unique_name("ThinkPad")
     m_create(page, man_created, MAN, name)

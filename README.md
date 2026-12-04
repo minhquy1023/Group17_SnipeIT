@@ -1,94 +1,145 @@
-# Group 17 – Kiểm thử phần mềm Snipe-IT
+# Group 17 – Software Testing Final Project: Snipe-IT
 
-Đồ án môn Kiểm thử phần mềm (Software Testing 2027) – Trường ĐH Nông Lâm TP.HCM.
+Đồ án cuối kỳ môn Kiểm thử phần mềm (Software Testing 2027) – Trường ĐH Nông Lâm TP.HCM – GVHD: cô Trần Thị Thanh Nga.
 
-## Hệ thống được kiểm thử
+Toàn bộ đường dẫn tài liệu của nhóm (Test Cases, Task Assignment, Defect List, Slides, Test Report & Evidence) nằm trong file [`group17.txt`](group17.txt).
+
+## 1. Project Overview
+
+Nhóm kiểm thử website quản lý tài sản CNTT **Snipe-IT** theo quy trình đầy đủ:
+
+1. **Function Analysis**: mỗi thành viên phân tích 3 chức năng (mục đích, luồng xử lý, input/output, business rules, ngoại lệ).
+2. **Test Design / Test Scenarios**: 8 loại tình huống (Positive, Negative, Boundary Value, Input Validation, Business Logic, Exception Handling, State Management, Authentication & Authorization).
+3. **Test Cases**: kiểm thử thủ công, ghi Actual Result, Status và Evidence.
+4. **Automation Test Plan và Automation Test Scripts**: Python, pytest, Playwright.
+5. **Integration & Test Execution**: tích hợp script của 5 thành viên thành một Test Suite, chạy được theo từng thành viên hoặc toàn bộ.
+6. **Defect Identification & Reporting**: mỗi thành viên tối thiểu 10 Defect thực tế, tái hiện được, có bằng chứng.
+
+## 2. Website được kiểm thử
 
 | Thông tin | Chi tiết |
 |---|---|
 | Hệ thống | Snipe-IT – phần mềm mã nguồn mở quản lý tài sản CNTT |
-| Phiên bản | v8.8.1 (ASM6, test ngày 22/10/2026); v8.8.3 build 26143 (ASM7, ASM8, từ ngày 28/10/2026) |
-| Website test | https://demo.snipeitapp.com |
-| Tài liệu tham chiếu | https://snipe-it.readme.io |
-| Trình duyệt | Google Chrome (bản mới nhất), Firefox; Chromium (khi chạy automation) |
-| Công cụ automation | Playwright (Python) + pytest |
+| Website | https://demo.snipeitapp.com |
+| Phiên bản | v8.8.4-pre build 26409 (kiểm tra 14/11/2026); trước đó v8.8.3 build 26143 |
+| Tài khoản | `admin` / `password` (Super Admin), `testuser` / `password` (người dùng thường) – tài khoản công khai của bản demo |
+| Tài liệu | https://snipe-it.readme.io |
 
-## Thành viên
+Bản demo được nhiều người dùng chung và **tự reset dữ liệu nhiều lần mỗi ngày**, vì vậy mọi test tự tạo dữ liệu riêng (tiền tố `G17_`) và tự xóa sau khi chạy.
 
-| STT | MSSV | Họ tên | Vai trò | GitHub | Nhóm chức năng |
-|---|---|---|---|---|---|
-| 1 | 21130507 | Trịnh Minh Quý | Nhóm trưởng | @minhquy1023 | E – Danh mục nền |
-| 2 | 23130056 | Phạm Hữu Đạt | Thành viên | @phamdat12345 | B – Phần mềm và cấu hình |
-| 3 | 23130303 | Nguyễn Hữu Thanh | Thành viên | @H-thanh0603 | A – Tài sản |
-| 4 | 23130138 | Tạ Văn Huy | Thành viên | @23130138 | C – Vật tư |
-| 5 | 21130420 | Bùi Trọng Linh | Thành viên | @linhbuitrong | D – Con người và tổ chức |
+## 3. Thành viên
 
-## Phân công chức năng
+| STT | MSSV | Họ tên | Vai trò | GitHub | Chức năng phụ trách | Thư mục Test Scripts |
+|---|---|---|---|---|---|---|
+| 1 | 21130507 | Trịnh Minh Quý | Nhóm trưởng | [@minhquy1023](https://github.com/minhquy1023) | Categories, Manufacturers, Suppliers | `21130507_TrinhMinhQuy_TestScripts` |
+| 2 | 23130056 | Phạm Hữu Đạt | Thành viên | @emDatdepzaii | Licenses, Predefined Kits, Custom Fields | `23130056_PhamHuuDat_TestScripts` |
+| 3 | 23130303 | Nguyễn Hữu Thanh | Thành viên | [@H-thanh0603](https://github.com/H-thanh0603) | Assets, Checkout/Checkin, Asset Models | `23130303_NguyenHuuThanh_TestScripts` |
+| 4 | 23130138 | Tạ Văn Huy | Thành viên | @23130138 | Accessories, Consumables, Components | `23130138_TaVanHuy_TestScripts` |
+| 5 | 21130420 | Bùi Trọng Linh | Thành viên | [@linhbuitrong](https://github.com/linhbuitrong) | Users, Departments, Locations | `21130420_BuiTrongLinh_TestScripts` |
 
-| Nhóm | Người phụ trách | Chức năng 1 | Chức năng 2 | Chức năng 3 |
-|---|---|---|---|---|
-| A – Tài sản | Nguyễn Hữu Thanh | Quản lý tài sản (Asset) | Cấp phát và thu hồi (Checkout) | Mẫu tài sản (Model) |
-| B – Phần mềm và cấu hình | Phạm Hữu Đạt | Bản quyền phần mềm (License) | Bộ tài sản định sẵn (Kit) | Trường tùy chỉnh (Field) |
-| C – Vật tư | Tạ Văn Huy | Phụ kiện (Accessory) | Vật tư tiêu hao (Consumable) | Linh kiện (Component) |
-| D – Con người và tổ chức | Bùi Trọng Linh | Người dùng (User) | Phòng ban (Department) | Địa điểm (Location) |
-| E – Danh mục nền | Trịnh Minh Quý | Danh mục (Category) | Nhà sản xuất (Manufacturer) | Nhà cung cấp (Supplier) |
+## 4. Công nghệ và công cụ
 
-## Cấu trúc thư mục
-
-| Thư mục / File | Nội dung |
+| Mục đích | Công cụ |
 |---|---|
-| `Automation Testing Project - Group 17/` | Project automation đã tích hợp script của các thành viên thành một Test Suite (ASM8). Hướng dẫn cài đặt, cấu hình và chạy: xem `README.md` trong thư mục này |
-| `Test Report - Group 17/` | Báo cáo kết quả chạy toàn bộ Test Suite (HTML, XML) và bản tóm tắt kết quả |
-| `Envidence - Group17/` | Minh chứng quá trình thực thi: log, ảnh chụp, trace của các test hỏng |
-| `Automation/MaSV_HoTen_ASM7.py` | Script automation 3 chức năng của từng thành viên, bản nộp ASM7 (giữ nguyên để đối chiếu) |
-| `TestCases/Group17_MaSV_HoTen.xlsx` | Test design và test case 3 chức năng của từng thành viên |
-| `TestCases/Group17_SnipeIT.xlsx` | Tài liệu test case gộp của cả nhóm (đang cập nhật) |
-| `AutomationPlan/` |    Kế hoạch automation test: công cụ, tiêu chí chọn test case, quy trình chạy và phân loại lỗi (sơ đồ và checklist) |
+| Ngôn ngữ | Python 3.12 |
+| Framework test | pytest 9.1 |
+| Điều khiển trình duyệt | Playwright 1.64 (pytest-playwright 0.10), trình duyệt Chromium |
+| Báo cáo | pytest-html (HTML), JUnit XML, screenshot và trace của Playwright |
+| Quản lý mã nguồn | Git, GitHub (nhánh riêng từng thành viên, Pull Request, ruleset bảo vệ `main`/`dev`) |
+| Tài liệu | Google Docs, Google Sheets, Google Slides, Google Drive |
 
-## Chạy Test Suite của nhóm
+## 5. Cấu trúc thư mục
 
-Yêu cầu: Python 3.12 trở lên. Mở PowerShell tại thư mục gốc repo:
+```
+Group17_SnipeIT/
+├── group17.txt                          đường dẫn tất cả tài liệu của nhóm
+├── README.md                            hướng dẫn này
+├── .gitignore
+├── Automation Testing Project - Group 17/   PROJECT AUTOMATION (chạy test ở đây)
+│   ├── requirements.txt                 thư viện cần cài
+│   ├── pytest.ini                       cấu hình pytest (thư mục test, đường dẫn import)
+│   ├── conftest.py                      fixture dùng chung: đăng nhập trước mỗi test, thời gian chờ
+│   ├── helpers.py                       cấu hình môi trường (BASE_URL, tài khoản) và hàm dùng chung
+│   ├── README.md                        hướng dẫn chi tiết của project
+│   └── test-scripts/                    mỗi thành viên một thư mục MaSV_HoTen_TestScripts
+│       ├── 21130507_TrinhMinhQuy_TestScripts/
+│       ├── 23130056_PhamHuuDat_TestScripts/
+│       ├── 23130303_NguyenHuuThanh_TestScripts/
+│       ├── 23130138_TaVanHuy_TestScripts/
+│       └── 21130420_BuiTrongLinh_TestScripts/
+├── Test Report - Group 17/              báo cáo chạy Test Suite (HTML, XML, tóm tắt)
+├── Envidence - Group17/                 minh chứng: log, ảnh chụp, trace của test hỏng
+├── TestCases/                           file Excel test case của từng thành viên (bản ASM6)
+├── AutomationPlan/                      kế hoạch automation chung của nhóm
+└── Automation/                          script ASM7 của từng thành viên (giữ để đối chiếu)
+```
+
+Mỗi hàm test ứng với một test case trong Google Sheets Test Cases, ví dụ `test_category_03_...` là test case `21130507-CAT-03`. Cột **Automation Script** trong Sheets ghi lệnh chạy riêng test case đó.
+
+## 6. Cài đặt và cấu hình
+
+Yêu cầu: **Python 3.12** trở lên và **Git**. Làm một lần trong PowerShell:
 
 ```powershell
+git clone https://github.com/minhquy1023/Group17_SnipeIT.git
+cd Group17_SnipeIT
 cd "Automation Testing Project - Group 17"
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 playwright install chromium
-
-# Toàn bộ Test Suite
-python -m pytest -v
-
-# Riêng phần của một thành viên
-python -m pytest tests/test_21130507_TrinhMinhQuy.py -v
 ```
 
-Tên thư mục có khoảng trắng nên luôn đặt trong ngoặc kép. Các tùy chọn xuất báo cáo, chạy có trình duyệt và chạy lại test hỏng được hướng dẫn trong `Automation Testing Project - Group 17/README.md`. Mỗi hàm test ứng với một test case trong file Excel của thành viên (ví dụ `test_category_03_...` là [Category-3]). Dữ liệu test có tiền tố `G17_` và được script tự xóa sau khi chạy.
+- Mỗi lần mở Terminal mới, chạy lại `.venv\Scripts\Activate.ps1`; dòng lệnh phải hiện `(.venv)`.
+- Tên thư mục có khoảng trắng nên luôn đặt trong ngoặc kép.
+- **Cấu hình** nằm ở `helpers.py` (địa chỉ website `BASE_URL`, tài khoản) và `conftest.py` (thời gian chờ: mỗi bước kiểm tra tối đa 10 giây, mỗi thao tác 15 giây, mỗi lần tải trang 30 giây). Không cần sửa gì để chạy trên bản demo.
 
-## Trạng thái tích hợp ASM8
+## 7. Chạy Test Scripts của từng thành viên
 
-| Thành viên | File trong `tests/` | Số test | Pull Request |
-|---|---|---|---|
-| Trịnh Minh Quý | `test_21130507_TrinhMinhQuy.py` | 86 | #20, #21, #25 |
-| Tạ Văn Huy | `test_23130138_TaVanHuy.py` | 74 | #23 |
-| Bùi Trọng Linh | `test_21130420_BuiTrongLinh.py` | 66 | #22 |
-| Nguyễn Hữu Thanh | `test_23130303_NguyenHuuThanh.py` | 46 | #27 |
-| Phạm Hữu Đạt | Chưa tích hợp (script ASM7 có trong `Automation/`) | – | – |
-| **Tổng** | | **272** | |
+Đứng trong thư mục `Automation Testing Project - Group 17` (đã kích hoạt `.venv`):
+
+```powershell
+python -m pytest test-scripts/21130507_TrinhMinhQuy_TestScripts -v      # Trịnh Minh Quý
+python -m pytest test-scripts/23130056_PhamHuuDat_TestScripts -v        # Phạm Hữu Đạt
+python -m pytest test-scripts/23130303_NguyenHuuThanh_TestScripts -v    # Nguyễn Hữu Thanh
+python -m pytest test-scripts/23130138_TaVanHuy_TestScripts -v          # Tạ Văn Huy
+python -m pytest test-scripts/21130420_BuiTrongLinh_TestScripts -v      # Bùi Trọng Linh
+```
+
+Chạy riêng một chức năng hoặc một test case, có mở trình duyệt để xem:
+
+```powershell
+python -m pytest -k manufacturer -v
+python -m pytest -k category_03 --headed --slowmo 500 -v
+```
+
+## 8. Chạy toàn bộ Test Suite
+
+```powershell
+# Toàn bộ, kèm báo cáo HTML, XML, ảnh và trace khi test hỏng
+python -m pytest -v --html=TestReport_Group17.html --self-contained-html --junitxml=TestReport_Group17.xml --screenshot only-on-failure --tracing retain-on-failure
+
+# Chỉ chạy lại các test hỏng ở lần trước (phân biệt lỗi thật và lỗi môi trường)
+python -m pytest --lf -v
+```
+
+- Toàn bộ Test Suite mất khoảng 1,5–2 giờ vì chạy tuần tự trên bản demo dùng chung. **Không chạy song song** (`-n`) vì các test có thể ảnh hưởng dữ liệu của nhau.
+- Nếu mọi test lỗi ở bước đăng nhập, bản demo đang reset hoặc báo 503: chờ 3–5 phút rồi chạy lại.
+- Test hỏng được phân loại: (a) lỗi script, (b) lỗi hệ thống (Defect), (c) lỗi môi trường demo.
+
+## 9. Xem Test Reports và Screenshots
+
+| Kết quả | Vị trí | Cách xem |
+|---|---|---|
+| Báo cáo HTML | `TestReport_Group17.html` (tạo sau lệnh ở mục 8) | Mở bằng trình duyệt: số test Passed/Failed, thời gian, lỗi của từng test |
+| Báo cáo XML | `TestReport_Group17.xml` | Dùng cho công cụ CI hoặc thống kê |
+| Screenshot và trace của test hỏng | `test-results/<tên test>/` | Ảnh `.png` mở trực tiếp; trace mở bằng `python -m playwright show-trace test-results/<tên test>/trace.zip` |
+| Báo cáo các lần chạy của nhóm | `Test Report - Group 17/` và `Envidence - Group17/` trong repo | Đọc `README.md` trong từng thư mục |
+| Test Execution Report, log, screenshot, evidence test case | Google Drive **Test Report & Evidence** (link trong `group17.txt`) | Thư mục `01_TestExecutionReport`, `02_Screenshots_Logs`, `03_Evidence_MaSV_HoTen` |
 
 ## Quy trình làm việc với Git
 
-- `main`: bản hoàn chỉnh của đồ án
-- `dev`: bản tích hợp của nhóm
-- Mỗi thành viên làm trên nhánh riêng `MaSV-HoTen` (tạo từ `dev`), tạo Pull Request vào `dev`, nhóm trưởng duyệt code và merge. Sau đó nhóm trưởng merge `dev` vào `main`.
-- `main` và `dev` được bảo vệ bằng ruleset: mọi thay đổi phải đi qua Pull Request.
-- Tiêu đề Pull Request: `[ASMx] Họ tên – Nội dung`. Commit message bằng tiếng Anh, bắt đầu bằng động từ (Add, Update, Fix).
-- Tên file không dấu, không khoảng trắng. Mỗi thành viên chỉ sửa file của mình; `conftest.py`, `helpers.py`, `pytest.ini`, `requirements.txt` do nhóm trưởng quản lý.
-
-## Tiến độ
-
-| Tuần | Nội dung | Trạng thái |
-|---|---|---|
-| ASM6 (19/10 – 23/10) | Test design 3 chức năng, test case chức năng đầu tiên của mỗi thành viên | Hoàn thành |
-| ASM7 (24/10 – 30/10) | Script automation 3 chức năng của mỗi thành viên | Hoàn thành |
-| ASM8 (31/10 – 06/11) | Tích hợp script thành một project, chạy toàn bộ Test Suite, Test Report | Tích hợp 4/5 thành viên; Test Report cập nhật trong `Test Report - Group 17/` |
+- `main`: bản hoàn chỉnh; `dev`: bản tích hợp. Cả hai được bảo vệ bằng ruleset, mọi thay đổi phải qua Pull Request.
+- Mỗi thành viên làm trên nhánh riêng `MaSV-HoTen` tạo từ `dev`, **tự commit, push và tạo Pull Request vào `dev`**. Nhóm trưởng kéo nhánh về chạy thử rồi mới merge; cuối cùng merge `dev` vào `main`.
+- Mỗi thành viên chỉ sửa thư mục `test-scripts/MaSV_HoTen_TestScripts` của mình. `conftest.py`, `helpers.py`, `pytest.ini`, `requirements.txt` do nhóm trưởng quản lý.
+- Commit message bằng tiếng Anh, bắt đầu bằng động từ (Add, Update, Fix, Move).
