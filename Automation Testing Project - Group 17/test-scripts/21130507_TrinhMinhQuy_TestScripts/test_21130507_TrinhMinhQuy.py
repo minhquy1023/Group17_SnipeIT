@@ -642,25 +642,25 @@ def test_category_23_edit_name_duplicate_same_type(page: Page, created):
 # =====================================================================
 def test_category_26_delete_used_category(page: Page, created, created_models):
     """[Category-26] Xoa danh muc dang duoc su dung (co Asset Model thuoc no).
-    DU KIEN FAILED do loi #G17-BUG-01: thong bao hien "Category_name" thay vi ten
-    that cua danh muc. KHONG sua cau ky vong de test Passed."""
+    Chay lai tren v8.8.6 build 27220 (04/12/2026): he thong khoa nut Delete,
+    tooltip "This item cannot be deleted" -> khong xoa duoc danh muc (dung ky vong).
+    Tren v8.8.4-pre nut nay bam duoc va hien sai ten danh muc (xem Note CAT-26)."""
     name = unique_name("Used")
     create_category(page, created, name, "asset")
     create_model(page, created_models, unique_name("Model"), name)
 
     rows = find_in_list(page, name)
     expect(rows).to_have_count(1)
-    rows.get_by_role("link", name="Delete").click()
-    page.get_by_role("button", name="Yes").click()
 
-    # Doc thong bao truoc, kiem tra sau: neu kiem tra cau thong bao truoc ma
-    # sai thi test dung luon, khong bao gio kiem tra duoc danh muc con hay mat
-    expect(error_alert(page)).to_be_visible()
-    alert_text = error_alert(page).inner_text()
+    # Bootstrap chuyen title sang data-original-title khi tooltip duoc khoi tao
+    locked = rows.locator(
+        '[title="This item cannot be deleted"], '
+        '[data-original-title="This item cannot be deleted"]'
+    )
+    expect(locked).to_have_count(1)
+
+    # Danh muc van con trong danh sach
     expect(find_in_list(page, name)).to_have_count(1)
-
-    expected_msg = f"{name} still has associated items. Please remove them before deleting this Category."
-    assert expected_msg in alert_text, f"Thong bao thuc te: {alert_text!r}"
 
 
 # #####################################################################
