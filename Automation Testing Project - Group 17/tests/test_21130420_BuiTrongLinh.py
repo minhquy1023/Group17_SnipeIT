@@ -1,25 +1,33 @@
 """
-ASM8 - Automation test 3 chuc nang: Locations, Departments, Users - Snipe-IT
+ASM10 (cap nhat tu ASM8) - Automation test 3 chuc nang: Location, Department, User - Snipe-IT
 Nhom 17 - 21130420 - Bui Trong Linh - Nhom chuc nang D (Con nguoi va to chuc)
-Website: https://demo.snipeitapp.com (Snipe-IT v8.8.3)
-Cong cu: Python 3.12 + pytest + Playwright (Chromium)
+Website: https://demo.snipeitapp.com (khao sat lai ngay 04/12/2026: v8.8.5 build 27186)
+Cong cu: Python 3.12 + pytest + Playwright
 
-Kich ban kiem thu chuyen sau (Comprehensive & Deep Workflow Testing):
-- 70 Test Cases doc lap (20 Locations, 20 Departments, 30 Users).
-- Kiem thu da truong day du (Multi-field Form Permutations) tu 8 den 12 truong.
-- Kiem thu vong doi sua doi lien hoan (Iterative Edits & State Transitions).
-- Kiem thu rang buoc toan ven lien module (Cross-Module Constraints: Location <-> Dept <-> User).
-- Xu ly dong bo API chinh xac qua page.expect_response().
-- Xu ly hop thoai modal va thanh phan trang an toan, tranh loi strict mode.
-
-Cach chay (dung tai thu muc "Automation Testing Project - Group 17"):
+Cach chay (dung trong thu muc project, Terminal phai hien (.venv)):
     python -m pytest tests/test_21130420_BuiTrongLinh.py -v
-Chay kem xuat bao cao HTML:
-    python -m pytest tests/test_21130420_BuiTrongLinh.py --html=report_21130420.html --self-contained-html -v
-Chay rieng tung module:
+Chay rieng 1 chuc nang:
     python -m pytest tests/test_21130420_BuiTrongLinh.py -k location -v
     python -m pytest tests/test_21130420_BuiTrongLinh.py -k department -v
     python -m pytest tests/test_21130420_BuiTrongLinh.py -k user -v
+Chay rieng 1 test case, vi du [Location-7]:
+    python -m pytest tests/test_21130420_BuiTrongLinh.py -k location_07 --headed --slowmo 500 -v
+
+Moi ham test ung voi 1 test case trong file TestCases/Group17_21130420_BuiTrongLinh.xlsx
+(test_location_07_... = [Location-7], test_user_14_... = [User-14]).
+
+Ghi chu khi viet lai (04/12):
+- Ban ASM8 bam nut Save bang selector "form button[type='submit']" + .first, trung nut
+  #topSearchButton (o "Lookup by Asset Tag" tren header nam trong 1 form rieng) nen form
+  khong duoc gui. Ban nay chi bam #submit_button.
+- Demo ban moi: o "This user can login" mac dinh KHONG tick, o Password chi hien khi tick;
+  mat khau toi thieu 12 ky tu; thong bao tao user la "User was successfully created."
+- Demo khoa chuc nang xoa nguoi dung (nut Delete luon disabled, Bulk delete bao
+  "This feature has been disabled for the demo installation"), nen user test tao ra
+  khong xoa duoc: script chi go phong ban / dia diem khoi user de don phong ban, dia diem.
+  User test con lai se mat khi demo tu reset du lieu.
+- Test nao Failed do he thong chay khac Expected Output thi giu nguyen, ghi ma
+  #G17-BUG-xx (cua Linh) trong cot Note cua file Excel, khong noi dieu kien de cho Passed.
 """
 
 import re
@@ -27,1085 +35,1436 @@ import time
 from urllib.parse import parse_qs, urlparse
 
 import pytest
-from playwright.sync_api import Page, TimeoutError as PlaywrightTimeout, expect
+from playwright.sync_api import Browser, Page, expect
 
-from helpers import BASE_URL, unique_name
-
-# =====================================================================
-# 1. URL CAC MAN HINH
-# =====================================================================
-LOCATIONS_URL = f"{BASE_URL}/locations"
-DEPARTMENTS_URL = f"{BASE_URL}/departments"
-USERS_URL = f"{BASE_URL}/users"
+from helpers import BASE_URL, unique_name  # phan dung chung cua project
 
 # =====================================================================
-# 2. CAC THONG BAO CHUAN CUA HE THONG SNIPE-IT
+# 1. DIA CHI CAC MAN HINH
+# =====================================================================
+LOC_URL = f"{BASE_URL}/locations"
+DEPT_URL = f"{BASE_URL}/departments"
+USER_URL = f"{BASE_URL}/users"
+
+# =====================================================================
+# 2. CAU THONG BAO DA XAC NHAN TREN DEMO (04/12/2026)
 # =====================================================================
 MSG_LOC_CREATED = "Location created successfully."
 MSG_LOC_UPDATED = "Location updated successfully."
-MSG_LOC_DELETED = "Location was deleted successfully."
-
+MSG_LOC_DELETED = "The location was deleted successfully."
 MSG_DEPT_CREATED = "Department created successfully."
 MSG_DEPT_UPDATED = "Department updated successfully."
-MSG_DEPT_DELETED = "Department was deleted successfully."
-
-MSG_USER_CREATED = "User created successfully."
-MSG_USER_UPDATED = "User updated successfully."
-MSG_USER_DELETED = "User was deleted successfully."
+MSG_DEPT_DELETED = "The department was deleted successfully."
+MSG_DEPT_BULK_DELETED = "2 departments were deleted successfully."
+MSG_USER_CREATED = "User was successfully created."
+MSG_USER_UPDATED = "User was successfully updated."
 
 MSG_FORM_ERROR = "Please check the form below for errors"
-MSG_REQUIRED = "This field is required"
+MSG_REQUIRED = "This field is required"  # jQuery Validate, kiem tra phia trinh duyet
+MSG_NAME_REQUIRED = "The name field is required."
+MSG_FIRST_NAME_REQUIRED = "The first name field is required."
+MSG_USERNAME_REQUIRED = "The username field is required."
+MSG_DEPT_UNIQUE = "The name must be unique within the selected company and location."
+MSG_CIRCULAR = "The parent id must not create a circular reference."
+MSG_USERNAME_UNIQUE = "The username must be unique."
+MSG_EMAIL_INVALID = "Please enter a valid email address"
+MSG_PW_MIN = "The password field must be at least 12 characters."
+MSG_PW_CONFIRM = "The password field confirmation does not match."
+MSG_CANNOT_DELETE = "This item cannot be deleted"
+MSG_FORBIDDEN = "403 Forbidden"
+MSG_LOGIN_OK = "You have successfully logged in."
 MSG_NO_RECORDS = "No matching records found"
 
+PASSWORD = "G17-Linh#2026x"  # >= 12 ky tu theo cau hinh demo
+
 
 # =====================================================================
-# 3. FIXTURES: TU DONG DON DEP DU LIEU TEST
+# 3. FIXTURE: GHI LAI DU LIEU DA TAO DE DON DEP
 # =====================================================================
 @pytest.fixture
-def loc_created(page: Page):
-    """Danh sach ten dia diem da tao, tu dong xoa sau khi test ket thuc."""
-    names = []
-    yield names
-    for name in names:
-        try:
-            delete_matching_item(page, name, LOCATIONS_URL)
-        except Exception as e:
-            print(f"\n[Cleanup] Khong xoa duoc Location {name}: {e}")
+def track(page: Page):
+    """Ghi ten Location / Department / username da tao. Sau test (ke ca khi Failed):
+    go phong ban, dia diem khoi user (demo khong cho xoa user), roi xoa phong ban,
+    sau cung xoa dia diem (dia diem con duoc tao sau xoa truoc)."""
+    data = {"users": [], "departments": [], "locations": []}
+    yield data
+    try:
+        clean_up(page, data)
+    except Exception as error:  # don dep loi khong duoc che ket qua test
+        print(f"\n[Don dep] Loi: {error}")
 
 
-@pytest.fixture
-def dept_created(page: Page):
-    """Danh sach ten phong ban da tao, tu dong xoa sau khi test ket thuc."""
-    names = []
-    yield names
-    for name in names:
-        try:
-            delete_matching_item(page, name, DEPARTMENTS_URL)
-        except Exception as e:
-            print(f"\n[Cleanup] Khong xoa duoc Department {name}: {e}")
+def api_headers(page: Page) -> dict:
+    token = page.evaluate("() => document.querySelector('meta[name=csrf-token]')?.content")
+    if not token:
+        page.goto(LOC_URL)
+        token = page.locator("meta[name='csrf-token']").get_attribute("content")
+    return {"Accept": "application/json", "X-Requested-With": "XMLHttpRequest", "X-CSRF-TOKEN": token}
 
 
-@pytest.fixture
-def user_created(page: Page):
-    """Danh sach username da tao, tu dong xoa sau khi test ket thuc."""
-    usernames = []
-    yield usernames
-    for un in usernames:
-        try:
-            delete_matching_item(page, un, USERS_URL)
-        except Exception as e:
-            print(f"\n[Cleanup] Khong xoa duoc User {un}: {e}")
+def api_find(page: Page, kind: str, text: str) -> list:
+    """Tim ban ghi qua API cua chinh website (cung endpoint ma bang du lieu dung)."""
+    key = text[:40]
+    resp = page.request.get(f"{BASE_URL}/api/v1/{kind}", params={"search": key, "limit": 50},
+                            headers=api_headers(page))
+    rows = resp.json().get("rows", [])
+    field = "username" if kind == "users" else "name"
+    return [r for r in rows if (r.get(field) or "").startswith(key)]
+
+
+def clean_up(page: Page, data: dict) -> None:
+    headers = api_headers(page)
+    for username in data["users"]:
+        for row in api_find(page, "users", username):
+            page.request.patch(f"{BASE_URL}/api/v1/users/{row['id']}", headers=headers,
+                               data={"department_id": None, "location_id": None})
+    for kind in ("departments", "locations"):
+        for name in reversed(data[kind]):
+            for row in api_find(page, kind, name):
+                page.request.delete(f"{BASE_URL}/api/v1/{kind}/{row['id']}", headers=headers)
 
 
 # =====================================================================
-# 4. CAC HAM HO TRO (HELPERS)
+# 4. HAM DUNG CHUNG
 # =====================================================================
-def success_alert(page: Page):
-    """Alert thong bao thanh cong."""
-    return page.locator("div.alert.alert-success")
+def open_page(page: Page, url: str) -> None:
+    page.goto(url)
+    if "resetting" in page.title().lower():
+        pytest.skip("Demo dang reset du lieu (503) - loi moi truong, chay lai sau")
+    # Cho request nen (livewire, saved-searches) xong roi moi thao tac, tranh mat thong bao flash
+    page.wait_for_load_state("networkidle")
 
 
-def error_alert(page: Page):
-    """Alert thong bao loi (loai tru alert an cua tim kiem)."""
-    return page.locator("div.alert.alert-danger:not(.js-saved-searches-save-error)")
+def type_in(page: Page, css: str, value: str) -> None:
+    box = page.locator(css)
+    # Cac o Username, Email, Password co class js-antifill-readonly: readonly cho toi khi duoc focus
+    box.click()
+    box.fill(value)
 
 
-def no_records(page: Page):
-    """Thong bao khong co ban ghi nao khop tim kiem."""
-    return page.locator("tr.no-records-found, .no-records-found")
+def pick(page: Page, select_css: str, text: str, search: str | None = None) -> None:
+    """Chon trong o Select2 tai du lieu qua API: mo o, go tu khoa, bam ket qua co chua text."""
+    page.locator(f"{select_css} + .select2").click()
+    page.locator(".select2-container--open .select2-search__field").fill(search or text)
+    option = page.locator(".select2-container--open .select2-results__option", has_text=text).first
+    expect(option).to_be_visible()
+    option.click()
+
+
+def pick_admin(page: Page, select_css: str) -> None:
+    # Option hien "Admin User (admin) - #id": go "admin" de tim, bam dong co "(admin)"
+    pick(page, select_css, "(admin)", search="admin")
+
+
+def selected_text(page: Page, select_css: str) -> str:
+    return page.locator(f"{select_css} option:checked").inner_text().strip()
+
+
+def save(page: Page) -> None:
+    page.locator("#submit_button").click()
+
+
+def ok_alert(page: Page):
+    return page.locator("div.alert-success").filter(visible=True).first
+
+
+def err_alert(page: Page):
+    return page.locator("div.alert-danger:not(.js-saved-searches-save-error)").filter(visible=True).first
 
 
 def visible_text(page: Page, text: str):
-    """Lay text dang hien thi tren man hinh."""
     return page.get_by_text(text).filter(visible=True).first
 
 
-def save_form(page: Page):
-    """Bam nut Save tren form (chon dung #submit_button cua form, tranh nut search navbar)."""
-    btn = page.locator("#submit_button, form button[type='submit']:has-text('Save'), form button[type='submit']").first
-    btn.click()
+def field_error(page: Page, field_name: str):
+    """Thong bao loi phia may chu nam duoi 1 truong (span.alert-msg trong form-group)."""
+    group = page.locator(".form-group").filter(has=page.locator(f"[name='{field_name}']")).first
+    return group.locator(".alert-msg")
+
+
+def field_group(page: Page, field_name: str):
+    """Ca khoi form-group cua 1 truong (chua ca loi phia trinh duyet cua jQuery Validate)."""
+    return page.locator(".form-group").filter(has=page.locator(f"[name='{field_name}']")).first
+
+
+def no_records(page: Page):
+    return page.locator("tr.no-records-found")
+
+
+def long_name(length: int) -> str:
+    prefix = f"G17_{time.time_ns() // 1_000_000}_"
+    return prefix + "A" * (length - len(prefix))
 
 
 def search_current(page: Page, text: str):
-    """Tim kiem text tren bang dang mo va cho dung phan hoi API co search=text."""
-    box = page.locator(".search input.search-input, input.search-input").first
+    """Tim tren bang dang mo, cho dung phan hoi API co search == text roi moi doc bang."""
+    box = page.locator(".bootstrap-table .search input").first
     if box.input_value() == text:
         expect(page.locator(".fixed-table-loading.open")).to_have_count(0)
         return page.get_by_role("row").filter(has_text=text)
-    box.fill(text)
     with page.expect_response(
         lambda r: "/api/v1/" in r.url and parse_qs(urlparse(r.url).query).get("search") == [text]
     ):
+        box.fill(text)
         box.press("Enter")
     expect(page.locator(".fixed-table-loading.open")).to_have_count(0)
     return page.get_by_role("row").filter(has_text=text)
 
 
-def find_in_table(page: Page, keyword: str, list_url: str):
-    """Mo danh sach url va tim kiem keyword qua API, tra ve cac dong chua keyword."""
-    page.goto(list_url)
+def find_in_list(page: Page, url: str, text: str):
+    open_page(page, url)
+    return search_current(page, text)
+
+
+def open_edit(page: Page, url: str, text: str) -> None:
+    rows = find_in_list(page, url, text)
+    # Neu nhieu dong cung chua text (vd dong con hien ten cha o cot Parent),
+    # loc theo o ten nam o cot thu 2 (ngay sau cot checkbox)
+    if rows.count() > 1:
+        rows = rows.filter(
+            has=page.locator("td:nth-child(2) a", has_text=re.compile(rf"^\s*{re.escape(text)}\s*$"))
+        )
+    expect(rows).to_have_count(1)
+    rows.first.get_by_role("link", name="Update").click()
+    page.wait_for_url(re.compile(r"/\d+/edit"))
+    page.wait_for_load_state("networkidle")
+
+
+def header_texts(page: Page) -> list:
     expect(page.locator(".fixed-table-loading.open")).to_have_count(0)
-    return search_current(page, keyword)
+    return [t.strip() for t in page.locator(".bootstrap-table thead th").all_inner_texts()]
 
 
-def delete_matching_item(page: Page, name: str, list_url: str):
-    """Tim ban ghi theo ten va xoa co cho hop thoai modal xac nhan."""
-    rows = find_in_table(page, name, list_url)
-    if rows.count() > 0:
-        del_btn = rows.first.locator("button.delete-asset, a.delete-asset, a[data-toggle='modal'][href*='delete'], button[data-toggle='modal']").first
-        expect(del_btn).to_be_visible()
-        del_btn.click()
-        confirm_btn = page.locator("#dataConfirmModal #dataConfirmOK, button#dataConfirmOK, button:has-text('Yes'), .modal-dialog button[type='submit']").first
-        expect(confirm_btn).to_be_visible()
-        confirm_btn.click()
-        expect(success_alert(page)).to_be_visible()
+def delete_button_disabled(row) -> bool:
+    return row.locator("a.delete-asset.disabled").count() == 1
 
 
-def fill_user_form(page: Page, first_name="", last_name="", username="", email="", password="", confirm="", jobtitle="", employee_num="", phone=""):
-    """Dien thong tin vao form User an toan, tranh loi readonly va autofill."""
-    page.evaluate("""({fn, ln, un, em, pw, cf, jt, en, ph}) => {
-        var setVal = (sel, val) => {
-            var el = document.querySelector(sel);
-            if (el) {
-                el.removeAttribute('readonly');
-                el.value = val;
-                el.dispatchEvent(new Event('input', {bubbles: true}));
-                el.dispatchEvent(new Event('change', {bubbles: true}));
-            }
-        };
-        if (fn) setVal('input[name="first_name"]', fn);
-        if (ln) setVal('input[name="last_name"]', ln);
-        if (un) setVal('input[name="username"]:not([type="hidden"])', un);
-        if (em) setVal('input[name="email"]', em);
-        if (pw) setVal('input[name="password"]', pw);
-        if (cf) setVal('input[name="password_confirmation"]', cf);
-        if (jt) setVal('input[name="jobtitle"]', jt);
-        if (en) setVal('input[name="employee_num"]', en);
-        if (ph) setVal('input[name="phone"]', ph);
-    }""", {
-        "fn": first_name, "ln": last_name, "un": username,
-        "em": email, "pw": password, "cf": confirm,
-        "jt": jobtitle, "en": employee_num, "ph": phone
-    })
+def login_as(browser: Browser, username: str, password: str) -> Page:
+    """Dang nhap bang tai khoan khac trong 1 context rieng (khong anh huong phien admin)."""
+    other = browser.new_context().new_page()
+    other.goto(f"{BASE_URL}/login")
+    other.get_by_role("textbox", name="Username").fill(username)
+    other.get_by_role("textbox", name="Password").fill(password)
+    other.get_by_role("textbox", name="Password").press("Enter")
+    other.wait_for_load_state("networkidle")
+    return other
+
+
+# ---------- Location ----------
+def create_location(page: Page, track: dict, name: str, **fields) -> None:
+    """Tao dia diem. Ghi ten vao danh sach don dep TRUOC khi bam Save."""
+    track["locations"].append(name)
+    open_page(page, f"{LOC_URL}/create")
+    type_in(page, "#name", name)
+    fill_location_fields(page, fields)
+    save(page)
+
+
+def fill_location_fields(page: Page, fields: dict) -> None:
+    for key, value in fields.items():
+        if key == "parent":
+            pick(page, "#parent_id_location_select", value)
+        elif key == "manager":
+            pick_admin(page, "#manager_id_select")
+        elif key in ("country", "currency"):
+            page.locator(f"select[name='{key}']").select_option(value)
+        elif key == "notes":
+            page.locator("#notes").fill(value)
+        else:
+            type_in(page, f"#{key}", value)
+
+
+def create_location_ok(page: Page, track: dict, name: str, **fields) -> None:
+    create_location(page, track, name, **fields)
+    page.wait_for_url(LOC_URL)
+    expect(ok_alert(page)).to_contain_text(MSG_LOC_CREATED)
+
+
+# ---------- Department ----------
+def create_department(page: Page, track: dict, name: str, **fields) -> None:
+    track["departments"].append(name)
+    open_page(page, f"{DEPT_URL}/create")
+    type_in(page, "#name", name)
+    for key, value in fields.items():
+        if key == "location":
+            pick(page, "#location_id_location_select", value)
+        elif key == "manager":
+            pick_admin(page, "#manager_id_select")
+        elif key == "notes":
+            page.locator("#notes").fill(value)
+        else:
+            type_in(page, f"#{key}", value)
+    save(page)
+
+
+def create_department_ok(page: Page, track: dict, name: str, **fields) -> None:
+    create_department(page, track, name, **fields)
+    page.wait_for_url(DEPT_URL)
+    expect(ok_alert(page)).to_contain_text(MSG_DEPT_CREATED)
+
+
+def users_count(row) -> str:
+    """Cot so nguoi dung (icon nguoi) cua dong phong ban: o so nam ngay truoc cot Actions."""
+    cells = row.locator("td")
+    return cells.nth(cells.count() - 2).inner_text().strip()
+
+
+# ---------- User ----------
+def fill_user_fields(page: Page, fields: dict) -> None:
+    for key, value in fields.items():
+        if key == "department":
+            pick(page, "#department_select", value)
+        elif key == "location":
+            pick(page, "#location_id_location_select", value)
+        elif key == "manager":
+            pick_admin(page, "#manager_id_select")
+        elif key == "notes":
+            page.locator("#notes").fill(value)
+        else:
+            type_in(page, f"#{key}", value)
+
+
+def create_user(page: Page, track: dict, first: str, username: str,
+                password: str | None = None, confirm: str | None = None, **fields) -> None:
+    """Tao user. password=None: user khong dang nhap (khong tick This user can login)."""
+    track["users"].append(username)
+    open_page(page, f"{USER_URL}/create")
+    type_in(page, "#first_name", first)
+    type_in(page, "#username", username)
+    if password is not None:
+        page.locator("#activated").check()
+        type_in(page, "#password", password)
+        type_in(page, "#password_confirm", confirm if confirm is not None else password)
+    fill_user_fields(page, fields)
+    save(page)
+
+
+def create_user_ok(page: Page, track: dict, first: str, username: str, **kwargs) -> None:
+    create_user(page, track, first, username, **kwargs)
+    page.wait_for_url(USER_URL)
+    expect(ok_alert(page)).to_contain_text(MSG_USER_CREATED)
+
+
+def new_username(label: str) -> str:
+    return unique_name(label).lower()
 
 
 # =====================================================================
-# 5. MODULE 1: LOCATIONS (QUAN LY DIA DIEM - 20 TEST CASES)
+# 5. LOCATION (20 test case)
 # =====================================================================
-
-def test_location_01_list_display(page: Page):
-    """[Loc-1] Giao dien danh sach Locations."""
-    page.goto(LOCATIONS_URL)
-    expect(page).to_have_title(re.compile(r"Locations", re.I))
-    expect(page.locator(".box-title, h1.pagetitle").first).to_be_visible()
-    expect(page.locator(".bootstrap-table table, table.table").first).to_be_visible()
-
-
-def test_location_02_create_form_display(page: Page):
-    """[Loc-2] Giao dien form tao moi Location."""
-    page.goto(f"{LOCATIONS_URL}/create")
-    expect(page.locator("input[name='name']")).to_be_visible()
-    expect(page.locator("#submit_button, button[type='submit']").first).to_be_visible()
+def test_location_01_list_screen(page: Page):
+    """[Location-1] Man hinh danh sach Locations: tieu de, cot, thanh cong cu, phan trang."""
+    open_page(page, LOC_URL)
+    expect(page).to_have_title(re.compile("Locations"))
+    headers = header_texts(page)
+    for col in ("Name", "Parent", "Address", "City", "State"):
+        assert col in headers, f"Thieu cot {col}. Cac cot hien co: {headers}"
+    expect(page.locator("button[name='btnAdd']")).to_be_visible()
+    expect(page.locator(".bootstrap-table .search input")).to_be_visible()
+    expect(page.locator(".fixed-table-pagination .pagination-info").first).to_contain_text("Showing 1 to")
 
 
-def test_location_03_required_mark(page: Page):
-    """[Loc-3] Ky hieu bat buoc (*) tai Location Name."""
-    page.goto(f"{LOCATIONS_URL}/create")
-    label = page.locator("label[for='name'], label:has-text('Name')").first
-    expect(label).to_be_visible()
-    class_attr = label.get_attribute("class") or ""
-    has_star = "required" in class_attr or "*" in label.inner_text() or label.locator(".text-danger").count() > 0
-    assert has_star, "Truong Name phai co ky hieu bat buoc (*) hoac class 'required'"
+def test_location_02_create_form_fields(page: Page):
+    """[Location-2] Form tao moi: du truong, Name bat buoc, gioi han do dai tung o."""
+    open_page(page, f"{LOC_URL}/create")
+    expect(page.locator("#name")).to_have_attribute("required", "")
+    expect(page.locator("#name")).to_have_attribute("maxlength", "255")
+    expect(page.locator("#zip")).to_have_attribute("maxlength", "10")
+    expect(page.locator("#fax")).to_have_attribute("maxlength", "34")
+    for css in ("#parent_id_location_select", "#manager_id_select", "select[name='currency']",
+                "select[name='country']", "#address", "#address2", "#city", "#state", "#phone"):
+        expect(page.locator(css)).to_be_attached()
+    expect(page.locator("#submit_button")).to_be_visible()
 
 
-def test_location_04_default_form_values(page: Page):
-    """[Loc-4] Gia tri mac dinh cua form tao moi Location."""
-    page.goto(f"{LOCATIONS_URL}/create")
-    expect(page.locator("input[name='name']")).to_have_value("")
-    expect(page.locator("input[name='address']")).to_have_value("")
-    expect(page.locator("input[name='city']")).to_have_value("")
+def test_location_03_create_required_only(page: Page, track):
+    """[Location-3] Them moi chi nhap Name: luu thanh cong, cac truong khac de trong."""
+    name = unique_name("KhoTong")
+    create_location_ok(page, track, name)
 
-
-def test_location_05_empty_name(page: Page):
-    """[Loc-5] Validation: Bo trong ten Location."""
-    page.goto(f"{LOCATIONS_URL}/create")
-    save_form(page)
-    expect(error_alert(page).or_(page.locator(".has-error, .help-block"))).to_be_visible()
-
-
-def test_location_06_vietnamese_name(page: Page, loc_created):
-    """[Loc-6] Chuc nang: Nhap ten tieng Viet co dau va ky tu dac biet."""
-    name = unique_name("VănPhòng_HàNội_#01")
-    loc_created.append(name)
-    page.goto(f"{LOCATIONS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(LOCATIONS_URL)
-    expect(success_alert(page)).to_be_visible()
-    rows = find_in_table(page, name, LOCATIONS_URL)
+    rows = find_in_list(page, LOC_URL, name)
     expect(rows).to_have_count(1)
+    open_edit(page, LOC_URL, name)
+    expect(page.locator("#name")).to_have_value(name)
+    expect(page.locator("#city")).to_have_value("")
+    expect(page.locator("#parent_id_location_select")).to_have_value("")
 
 
-def test_location_07_name_maxlength(page: Page):
-    """[Loc-7] Validation: Do dai toi da Location Name (maxlength)."""
-    page.goto(f"{LOCATIONS_URL}/create")
-    name_input = page.locator("input[name='name']")
-    expect(name_input).to_be_visible()
-    max_len = name_input.get_attribute("maxlength")
-    assert max_len is None or int(max_len) >= 191
+def test_location_04_create_all_fields(page: Page, track):
+    """[Location-4] Them moi nhap day du 12 truong, mo lai form sua kiem tra tung truong."""
+    parent = unique_name("TruSoChinh")
+    create_location_ok(page, track, parent)
+
+    name = unique_name("ChiNhanhDaNang")
+    data = {
+        "address": "54 Nguyen Luong Bang", "address2": "Tang 3, Toa nha A",
+        "city": "Da Nang", "state": "Lien Chieu", "zip": "550000",
+        "phone": "02363888999", "fax": "02363888998",
+    }
+    create_location_ok(page, track, name, parent=parent, manager="(admin)",
+                       currency="VND", country="VN", notes="Chi nhanh mien Trung - G17", **data)
+
+    open_edit(page, LOC_URL, name)
+    for field, value in data.items():
+        expect(page.locator(f"#{field}")).to_have_value(value)
+    assert parent in selected_text(page, "#parent_id_location_select")
+    assert "admin" in selected_text(page, "#manager_id_select").lower()
+    expect(page.locator("select[name='currency']")).to_have_value("VND")
+    expect(page.locator("select[name='country']")).to_have_value("VN")
+    expect(page.locator("#notes")).to_have_value("Chi nhanh mien Trung - G17")
 
 
-def test_location_08_cancel_create(page: Page):
-    """[Loc-8] Huy tao moi Location bang nut [Cancel]."""
-    page.goto(f"{LOCATIONS_URL}/create")
-    page.locator("input[name='name']").fill("G17_Cancel_Location")
-    page.locator("form a:has-text('Cancel'), form a.btn-link").first.click()
-    page.wait_for_url(re.compile(r"/locations$"), timeout=15000)
-    expect(page).to_have_url(re.compile(r"/locations"))
+def test_location_05_empty_name_keeps_input(page: Page, track):
+    """[Location-5] Bo trong Name, cac truong khac co du lieu: bao loi, giu lai du lieu da nhap."""
+    open_page(page, f"{LOC_URL}/create")
+    type_in(page, "#address", "12 Le Loi")
+    type_in(page, "#city", "Hue")
+    save(page)
+
+    expect(visible_text(page, MSG_REQUIRED)).to_be_visible()
+    expect(page).to_have_url(f"{LOC_URL}/create")
+    expect(page.locator("#address")).to_have_value("12 Le Loi")
+    expect(page.locator("#city")).to_have_value("Hue")
 
 
-def test_location_09_create_required_only(page: Page, loc_created):
-    """[Loc-9] Them moi Location hop le toi thieu (Happy Path)."""
-    name = unique_name("KhuA")
-    loc_created.append(name)
-    page.goto(f"{LOCATIONS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(LOCATIONS_URL)
-    expect(success_alert(page)).to_contain_text(MSG_LOC_CREATED)
-    rows = find_in_table(page, name, LOCATIONS_URL)
+def test_location_06_name_only_spaces(page: Page, track):
+    """[Location-6] Name chi co khoang trang: may chu bao loi, khong tao ban ghi."""
+    open_page(page, f"{LOC_URL}/create")
+    type_in(page, "#name", "     ")
+    type_in(page, "#city", "Hue")
+    save(page)
+
+    expect(err_alert(page)).to_contain_text(MSG_FORM_ERROR)
+    expect(field_error(page, "name")).to_contain_text(MSG_NAME_REQUIRED)
+    expect(page.locator("#city")).to_have_value("Hue")
+
+
+def test_location_07_duplicate_name(page: Page, track):
+    """[Location-7] Them dia diem trung ten: chan lai va bao loi de doc.
+    Khao sat 04/12: thong bao hien ma dich chua dich 'validation.unique_undeleted_in_scope'
+    (#G17-BUG-01)."""
+    name = unique_name("KhoTrung")
+    create_location_ok(page, track, name)
+    create_location(page, track, name, city="Hue")
+
+    expect(err_alert(page)).to_contain_text(MSG_FORM_ERROR)
+    message = field_error(page, "name").inner_text().strip()
+    expect(find_in_list(page, LOC_URL, name)).to_have_count(1)  # khong tao ban ghi thu 2
+    assert "validation." not in message and "unique" in message.lower(), \
+        f"Thong bao loi khong dung: '{message}'"
+
+
+def test_location_08_name_max_length_255(page: Page, track):
+    """[Location-8] Name dai dung 255 ky tu (bang maxlength): phai luu du 255 ky tu.
+    Khao sat 04/12: bao luu thanh cong nhung chi con 191 ky tu (#G17-BUG-02)."""
+    name = long_name(255)
+    track["locations"].append(name[:191])  # phong khi he thong cat ten
+    create_location_ok(page, track, name)
+
+    rows = find_in_list(page, LOC_URL, name[:40])
     expect(rows).to_have_count(1)
+    rows.first.get_by_role("link", name="Update").click()
+    page.wait_for_url(re.compile(r"/\d+/edit"))
+    saved = page.locator("#name").input_value()
+    assert len(saved) == 255, f"Ten luu duoc {len(saved)} ky tu, mat {255 - len(saved)} ky tu cuoi"
 
 
-def test_location_10_create_all_fields(page: Page, loc_created):
-    """[Loc-10] Them moi Location voi day du 8 truong chi tiet va verify sau khi luu."""
-    name = unique_name("KhuCongNgheCao_Full")
-    loc_created.append(name)
-    page.goto(f"{LOCATIONS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    page.locator("input[name='address']").fill("Lo E2a-7, Duong D1, Khu CNC")
-    page.locator("input[name='city']").fill("Thu Duc")
-    page.locator("input[name='state']").fill("TP.HCM")
-    page.locator("input[name='zip']").fill("700000")
-    if page.locator("input[name='currency']").count() > 0:
-        page.locator("input[name='currency']").fill("VND")
-    save_form(page)
-    page.wait_for_url(LOCATIONS_URL)
-    expect(success_alert(page)).to_contain_text(MSG_LOC_CREATED)
+def test_location_09_vietnamese_and_special_chars(page: Page, track):
+    """[Location-9] Ten, dia chi, thanh pho tieng Viet co dau va ky tu dac biet."""
+    name = f"G17_Chi nhÃ¡nh ÄÃ  Náºµng - Táº§ng 3 (P.301) & Kho #2_{time.time_ns() // 1_000_000}"
+    create_location_ok(page, track, name, address="54 Nguyá»…n LÆ°Æ¡ng Báº±ng, P. HÃ²a KhÃ¡nh Báº¯c",
+                       city="ÄÃ  Náºµng", state="LiÃªn Chiá»ƒu")
 
-    # Mo lai de verify du lieu tung truong da duoc luu dung
-    rows = find_in_table(page, name, LOCATIONS_URL)
+    rows = find_in_list(page, LOC_URL, name)
     expect(rows).to_have_count(1)
-    edit_btn = rows.first.locator("a[href*='/edit']").first
-    edit_btn.click()
-    expect(page.locator("input[name='name']")).to_have_value(name)
-    expect(page.locator("input[name='city']")).to_have_value("Thu Duc")
-    expect(page.locator("input[name='zip']")).to_have_value("700000")
+    expect(rows.first).to_contain_text("ÄÃ  Náºµng")
+    open_edit(page, LOC_URL, name)
+    expect(page.locator("#name")).to_have_value(name)
+    expect(page.locator("#address")).to_have_value("54 Nguyá»…n LÆ°Æ¡ng Báº±ng, P. HÃ²a KhÃ¡nh Báº¯c")
+    expect(page.locator("#state")).to_have_value("LiÃªn Chiá»ƒu")
 
 
-def test_location_11_create_sub_location(page: Page, loc_created):
-    """[Loc-11] Them moi Location phan cap dia diem cha (Parent Location / Sub-location)."""
-    parent_name = unique_name("ToaNha_Chinh")
-    sub_name = unique_name("Phong_Lab")
-    loc_created.extend([parent_name, sub_name])
+def test_location_10_html_script_in_name(page: Page, track):
+    """[Location-10] Name chua ma HTML/JavaScript: hien dang chu, khong thuc thi."""
+    dialogs = []
+    page.on("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
+    stamp = time.time_ns() // 1_000_000
+    name = f"G17_<script>alert({stamp})</script><b>Kho{stamp}</b>"
+    create_location_ok(page, track, name, city="<i>Hue</i>")
 
-    page.goto(f"{LOCATIONS_URL}/create")
-    page.locator("input[name='name']").fill(parent_name)
-    save_form(page)
-    page.wait_for_url(LOCATIONS_URL)
-
-    page.goto(f"{LOCATIONS_URL}/create")
-    page.locator("input[name='name']").fill(sub_name)
-    save_form(page)
-    page.wait_for_url(LOCATIONS_URL)
-    expect(success_alert(page)).to_be_visible()
-
-
-def test_location_12_search_exact_name(page: Page, loc_created):
-    """[Loc-12] Tim kiem dung ten Location qua dong bo API."""
-    name = unique_name("TimKiem_ChinhXac")
-    loc_created.append(name)
-    page.goto(f"{LOCATIONS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(LOCATIONS_URL)
-
-    rows = find_in_table(page, name, LOCATIONS_URL)
+    rows = find_in_list(page, LOC_URL, f"Kho{stamp}")
     expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text(f"<b>Kho{stamp}</b>")  # hien nguyen van the HTML
+    expect(rows.first.locator("b", has_text=f"Kho{stamp}")).to_have_count(0)
+    assert dialogs == [], f"Ma JavaScript da duoc thuc thi: {dialogs}"
 
 
-def test_location_13_search_no_match(page: Page):
-    """[Loc-13] Tim kiem tu khoa khong ton tai."""
-    fake_kw = f"KhongTonTai_{unique_name('None')}"
-    find_in_table(page, fake_kw, LOCATIONS_URL)
+def test_location_11_zip_boundary_and_format(page: Page, track):
+    """[Location-11] O Zip: go qua 10 ky tu bi cat o 10 (maxlength); ky tu dac biet phai bi tu choi.
+    Khao sat 04/12: Zip 'AB#$xy!@' van duoc luu (#G17-BUG-04)."""
+    open_page(page, f"{LOC_URL}/create")
+    page.locator("#zip").press_sequentially("12345678901")
+    expect(page.locator("#zip")).to_have_value("1234567890")  # ky tu thu 11 bi chan
+
+    name = unique_name("KhoZip")
+    create_location(page, track, name, zip="AB#$xy!@")
+    page.wait_for_load_state("networkidle")
+    created = page.url.rstrip("/") == LOC_URL
+    if created:
+        open_edit(page, LOC_URL, name)
+        saved_zip = page.locator("#zip").input_value()
+    else:
+        saved_zip = None
+    assert not created, f"Zip sai dinh dang van duoc luu: '{saved_zip}'"
+
+
+def test_location_12_create_sub_location(page: Page, track):
+    """[Location-12] Tao dia diem con thuoc dia diem cha: cot Parent hien dung ten cha."""
+    parent = unique_name("ToaNhaA")
+    child = unique_name("PhongServer")
+    create_location_ok(page, track, parent, city="Thu Duc")
+    create_location_ok(page, track, child, parent=parent)
+
+    rows = find_in_list(page, LOC_URL, child)
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text(parent)
+    open_edit(page, LOC_URL, child)
+    assert parent in selected_text(page, "#parent_id_location_select")
+
+
+def test_location_13_circular_parent(page: Page, track):
+    """[Location-13] Chan quan he cha-con vong tron: A la cha B, sua A nhan B lam cha;
+    sua B chon chinh B lam cha. Ca 2 lan deu phai bao loi, du lieu giu nguyen."""
+    loc_a = unique_name("KhuA")
+    loc_b = unique_name("KhuB")
+    create_location_ok(page, track, loc_a)
+    create_location_ok(page, track, loc_b, parent=loc_a)
+
+    open_edit(page, LOC_URL, loc_a)
+    pick(page, "#parent_id_location_select", loc_b)
+    save(page)
+    expect(err_alert(page)).to_contain_text(MSG_FORM_ERROR)
+    expect(field_error(page, "parent_id")).to_contain_text(MSG_CIRCULAR)
+
+    open_edit(page, LOC_URL, loc_b)
+    pick(page, "#parent_id_location_select", loc_b)
+    save(page)
+    expect(field_error(page, "parent_id")).to_contain_text(MSG_CIRCULAR)
+
+    open_edit(page, LOC_URL, loc_a)
+    expect(page.locator("#parent_id_location_select")).to_have_value("")
+
+
+def test_location_14_search_by_name_and_city(page: Page, track):
+    """[Location-14] Tim kiem theo mot phan ten, ten day du va theo thanh pho."""
+    token = unique_name("TimKho")
+    city = f"QuyNhon{time.time_ns() // 1_000_000}"
+    create_location_ok(page, track, f"{token}_A", city=city)
+    create_location_ok(page, track, f"{token}_B")
+
+    expect(find_in_list(page, LOC_URL, token)).to_have_count(2)
+    rows = search_current(page, f"{token}_A")
+    expect(rows).to_have_count(1)
+    rows = search_current(page, city)
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text(f"{token}_A")
+
+
+def test_location_15_search_no_result_then_clear(page: Page):
+    """[Location-15] Tim tu khoa khong ton tai, sau do xoa tu khoa: bang hien lai du lieu."""
+    find_in_list(page, LOC_URL, f"KhongTonTai_{time.time_ns()}")
+    expect(no_records(page)).to_contain_text(MSG_NO_RECORDS)
+
+    box = page.locator(".bootstrap-table .search input").first
+    with page.expect_response(lambda r: "/api/v1/locations" in r.url):
+        box.fill("")
+        box.press("Enter")
+    expect(page.locator(".fixed-table-loading.open")).to_have_count(0)
+    expect(no_records(page)).to_have_count(0)
+    assert page.locator(".bootstrap-table tbody tr").count() > 0
+
+
+def test_location_16_edit_many_times(page: Page, track):
+    """[Location-16] Sua lien tiep 3 lan (dia chi -> zip/state -> ten), tai lai trang
+    kiem tra du lieu cuoi cung, ten cu khong con tim thay."""
+    name = unique_name("KhoSua")
+    new_name = unique_name("KhoSuaXong")
+    track["locations"].append(new_name)
+    create_location_ok(page, track, name, address="Dia chi cu", city="Ha Noi")
+
+    open_edit(page, LOC_URL, name)
+    type_in(page, "#address", "99 Tran Phu")
+    type_in(page, "#city", "Nha Trang")
+    save(page)
+    expect(ok_alert(page)).to_contain_text(MSG_LOC_UPDATED)
+    expect(find_in_list(page, LOC_URL, name).first).to_contain_text("Nha Trang")
+
+    open_edit(page, LOC_URL, name)
+    type_in(page, "#state", "Khanh Hoa")
+    type_in(page, "#zip", "650000")
+    save(page)
+    expect(ok_alert(page)).to_contain_text(MSG_LOC_UPDATED)
+
+    open_edit(page, LOC_URL, name)
+    type_in(page, "#name", new_name)
+    save(page)
+    expect(ok_alert(page)).to_contain_text(MSG_LOC_UPDATED)
+
+    open_edit(page, LOC_URL, new_name)
+    page.reload()
+    for field, value in (("address", "99 Tran Phu"), ("city", "Nha Trang"),
+                         ("state", "Khanh Hoa"), ("zip", "650000")):
+        expect(page.locator(f"#{field}")).to_have_value(value)
+    find_in_list(page, LOC_URL, name + "_")  # ten cu (them _ de khong khop ten moi)
+    expect(no_records(page)).to_be_visible()
+
+
+def test_location_17_cancel_edit(page: Page, track):
+    """[Location-17] Sua nhieu truong roi bam Cancel: khong luu thay doi nao."""
+    name = unique_name("KhoHuySua")
+    create_location_ok(page, track, name, city="Can Tho", zip="900000")
+
+    open_edit(page, LOC_URL, name)
+    type_in(page, "#city", "Vinh Long")
+    type_in(page, "#zip", "890000")
+    page.get_by_role("link", name="Cancel").click()
+    page.wait_for_url(re.compile(r"/locations"))
+
+    open_edit(page, LOC_URL, name)
+    expect(page.locator("#city")).to_have_value("Can Tho")
+    expect(page.locator("#zip")).to_have_value("900000")
+
+
+def test_location_18_cancel_then_delete(page: Page, track):
+    """[Location-18] Xoa dia diem chua dung: bam Cancel o hop xac nhan truoc (van con),
+    sau do xoa that (bam Yes) va tim lai khong thay."""
+    name = unique_name("KhoXoa")
+    create_location_ok(page, track, name)
+
+    rows = find_in_list(page, LOC_URL, name)
+    rows.first.get_by_role("link", name="Delete", exact=True).click()
+    expect(visible_text(page, f"Are you sure you wish to delete: {name}")).to_be_visible()
+    page.get_by_role("button", name="Cancel").click()
+    expect(find_in_list(page, LOC_URL, name)).to_have_count(1)
+
+    find_in_list(page, LOC_URL, name).first.get_by_role("link", name="Delete", exact=True).click()
+    page.get_by_role("button", name="Yes").click()
+    expect(ok_alert(page)).to_contain_text(MSG_LOC_DELETED)
+    find_in_list(page, LOC_URL, name)
     expect(no_records(page)).to_contain_text(MSG_NO_RECORDS)
 
 
-def test_location_14_pagination(page: Page):
-    """[Loc-14] Phan trang va thay doi so luong ban ghi hien thi (kiem tra chuyen trang 2)."""
-    page.goto(LOCATIONS_URL)
+def test_location_19_cannot_delete_location_in_use(page: Page, track):
+    """[Location-19] Dia diem dang co dia diem con va co nguoi dung: nut Delete bi khoa."""
+    loc = unique_name("KhoDangDung")
+    child = unique_name("KhoCon")
+    create_location_ok(page, track, loc)
+    create_location_ok(page, track, child, parent=loc)
+    create_user_ok(page, track, "NhanVien", new_username("nvkho"), location=child)
+
+    for name in (loc, child):
+        row = find_in_list(page, LOC_URL, name).filter(has_text=name).first
+        assert delete_button_disabled(row), f"{name} dang duoc dung nhung van xoa duoc"
+        expect(row.get_by_text(MSG_CANNOT_DELETE)).to_be_attached()
+
+
+def test_location_20_search_from_page_2_and_reload(page: Page, track):
+    """[Location-20] Dang o trang 2 thi tim kiem: ket qua hien tu trang 1;
+    tai lai trang (F5) van giu tu khoa va ket qua."""
+    name = unique_name("KhoTrang2")
+    create_location_ok(page, track, name)
+
+    open_page(page, LOC_URL)
     expect(page.locator(".fixed-table-loading.open")).to_have_count(0)
-    expect(page.locator(".fixed-table-pagination").first).to_be_visible()
-    next_btn = page.locator(".page-next a, li.page-next a").first
-    if next_btn.is_visible() and page.locator("li.page-next.disabled").count() == 0:
-        next_btn.click()
-        expect(page.locator(".fixed-table-loading.open")).to_have_count(0)
-        expect(page.locator("li.page-number.active, li.page-item.active").first).to_contain_text("2")
+    page.locator("li.page-next a").first.click()
+    expect(page.locator("li.page-item.active").first).to_have_text("2")
 
-
-def test_location_15_cancel_edit(page: Page, loc_created):
-    """[Loc-15] Huy sua Location bang nut [Cancel]."""
-    name = unique_name("HuySua_Loc")
-    loc_created.append(name)
-    page.goto(f"{LOCATIONS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(LOCATIONS_URL)
-
-    rows = find_in_table(page, name, LOCATIONS_URL)
-    edit_btn = rows.first.locator("a[href*='/edit']").first
-    expect(edit_btn).to_be_visible()
-    edit_btn.click()
-    page.locator("form a:has-text('Cancel'), form a.btn-link").first.click()
-    page.wait_for_url(re.compile(r"/locations$"), timeout=15000)
-    expect(page).to_have_url(re.compile(r"/locations"))
-
-
-def test_location_16_iterative_edits(page: Page, loc_created):
-    """[Loc-16] Quy trinh sua doi lien hoan (Iterative Edits): Sua lan 1 -> Luu -> Sua lan 2 -> Luu -> Verify."""
-    name = unique_name("SuaLienHoan_Loc")
-    loc_created.append(name)
-    page.goto(f"{LOCATIONS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    page.locator("input[name='address']").fill("Dia chi ban dau")
-    page.locator("input[name='city']").fill("Ha Noi")
-    save_form(page)
-    page.wait_for_url(LOCATIONS_URL)
-
-    # Lan sua 1: Doi thanh pho va dia chi
-    rows = find_in_table(page, name, LOCATIONS_URL)
-    rows.first.locator("a[href*='/edit']").first.click()
-    page.locator("input[name='city']").fill("Da Nang")
-    page.locator("input[name='address']").fill("Dia chi sua lan 1")
-    save_form(page)
-    page.wait_for_url(LOCATIONS_URL)
-    expect(success_alert(page)).to_contain_text(MSG_LOC_UPDATED)
-
-    # Lan sua 2: Doi ma zip va tiep tuc luu
-    rows2 = find_in_table(page, name, LOCATIONS_URL)
-    rows2.first.locator("a[href*='/edit']").first.click()
-    page.locator("input[name='zip']").fill("550000")
-    save_form(page)
-    page.wait_for_url(LOCATIONS_URL)
-    expect(success_alert(page)).to_contain_text(MSG_LOC_UPDATED)
-
-    # Verify toan ven du lieu sau 2 lan sua
-    rows3 = find_in_table(page, name, LOCATIONS_URL)
-    rows3.first.locator("a[href*='/edit']").first.click()
-    expect(page.locator("input[name='city']")).to_have_value("Da Nang")
-    expect(page.locator("input[name='zip']")).to_have_value("550000")
-
-
-def test_location_17_cancel_delete(page: Page, loc_created):
-    """[Loc-17] Huy thao tac xoa Location tai popup xac nhan."""
-    name = unique_name("HuyXoa_Loc")
-    loc_created.append(name)
-    page.goto(f"{LOCATIONS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(LOCATIONS_URL)
-
-    rows = find_in_table(page, name, LOCATIONS_URL)
-    del_btn = rows.first.locator("button.delete-asset, a.delete-asset, a[data-toggle='modal'][href*='delete'], button[data-toggle='modal']").first
-    expect(del_btn).to_be_visible()
-    del_btn.click()
-    close_btn = page.locator("#dataConfirmModal button[data-dismiss='modal'], .modal-footer button:has-text('Cancel'), .modal-footer button:has-text('No')").first
-    expect(close_btn).to_be_visible()
-    close_btn.click()
-    rows_after = find_in_table(page, name, LOCATIONS_URL)
-    expect(rows_after).to_have_count(1)
-
-
-def test_location_18_delete_unused(page: Page):
-    """[Loc-18] Xoa Location hop le chua gan tai san."""
-    name = unique_name("XoaXong_Loc")
-    page.goto(f"{LOCATIONS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(LOCATIONS_URL)
-
-    rows = find_in_table(page, name, LOCATIONS_URL)
-    del_btn = rows.first.locator("button.delete-asset, a.delete-asset, a[data-toggle='modal'][href*='delete'], button[data-toggle='modal']").first
-    expect(del_btn).to_be_visible()
-    del_btn.click()
-    confirm_btn = page.locator("#dataConfirmModal #dataConfirmOK, button#dataConfirmOK, button:has-text('Yes'), .modal-dialog button[type='submit']").first
-    expect(confirm_btn).to_be_visible()
-    confirm_btn.click()
-    expect(success_alert(page)).to_be_visible()
-
-    find_in_table(page, name, LOCATIONS_URL)
-    expect(no_records(page)).to_contain_text(MSG_NO_RECORDS)
-
-
-def test_location_19_cross_module_department_constraint(page: Page, loc_created, dept_created):
-    """[Loc-19] Rang buoc lien module: Kiem tra co che bao ve khi xoa Location dang co Department lien ket."""
-    loc_name = unique_name("Loc_RangBuoc")
-    dept_name = unique_name("Dept_ThuocLoc")
-    loc_created.append(loc_name)
-    dept_created.append(dept_name)
-
-    # 1. Tao Location
-    page.goto(f"{LOCATIONS_URL}/create")
-    page.locator("input[name='name']").fill(loc_name)
-    save_form(page)
-    page.wait_for_url(LOCATIONS_URL)
-
-    # 2. Tao Department lien ket voi Location nay
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    page.locator("input[name='name']").fill(dept_name)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
-
-    # 3. Kiem tra co che bao ve du lieu
-    rows = find_in_table(page, loc_name, LOCATIONS_URL)
+    rows = search_current(page, name)
     expect(rows).to_have_count(1)
+    expect(page.locator(".fixed-table-pagination .pagination-info").first).to_contain_text("Showing 1 to 1")
 
-
-def test_location_20_search_pagination_state(page: Page):
-    """[Loc-20] Kiem tra trang thai State Management khi tim kiem tu trang phan trang 2."""
-    page.goto(LOCATIONS_URL)
-    expect(page.locator(".fixed-table-loading.open")).to_have_count(0)
-    next_btn = page.locator(".page-next a, li.page-next a").first
-    if next_btn.is_visible() and page.locator("li.page-next.disabled").count() == 0:
-        next_btn.click()
-        expect(page.locator(".fixed-table-loading.open")).to_have_count(0)
-    # Tim kiem tu khoa khi dang o trang phan trang
-    search_current(page, unique_name("NonExist"))
-    expect(no_records(page)).to_contain_text(MSG_NO_RECORDS)
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    expect(page.locator(".bootstrap-table .search input").first).to_have_value(name)
+    expect(page.get_by_role("row").filter(has_text=name)).to_have_count(1)
 
 
 # =====================================================================
-# 6. MODULE 2: DEPARTMENTS (QUAN LY PHONG BAN - 20 TEST CASES)
+# 6. DEPARTMENT (20 test case)
 # =====================================================================
-
-def test_department_01_list_display(page: Page):
-    """[Dept-1] Giao dien danh sach Departments."""
-    page.goto(DEPARTMENTS_URL)
-    expect(page).to_have_title(re.compile(r"Departments", re.I))
-    expect(page.locator(".box-title, h1.pagetitle").first).to_be_visible()
-    expect(page.locator(".bootstrap-table table, table.table").first).to_be_visible()
-
-
-def test_department_02_create_form_display(page: Page):
-    """[Dept-2] Giao dien form tao moi Department."""
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    expect(page.locator("input[name='name']")).to_be_visible()
-    expect(page.locator("#submit_button, button[type='submit']").first).to_be_visible()
+def test_department_01_list_screen(page: Page):
+    """[Department-1] Man hinh danh sach Departments: tieu de, cot, nut tao moi, o tim kiem."""
+    open_page(page, DEPT_URL)
+    expect(page).to_have_title(re.compile("Departments"))
+    headers = header_texts(page)
+    for col in ("Name", "Manager", "Location"):
+        assert col in headers, f"Thieu cot {col}. Cac cot hien co: {headers}"
+    expect(page.locator("button[name='btnAdd']")).to_be_visible()
+    expect(page.locator(".bootstrap-table .search input")).to_be_visible()
 
 
-def test_department_03_required_mark(page: Page):
-    """[Dept-3] Ky hieu bat buoc (*) tai Department Name."""
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    label = page.locator("label[for='name'], label:has-text('Name')").first
-    expect(label).to_be_visible()
-    class_attr = label.get_attribute("class") or ""
-    has_star = "required" in class_attr or "*" in label.inner_text() or label.locator(".text-danger").count() > 0
-    assert has_star, "Truong Department Name phai co ky hieu bat buoc (*) hoac class 'required'"
+def test_department_02_create_form_fields(page: Page):
+    """[Department-2] Form tao moi: du truong, Name bat buoc, gioi han do dai."""
+    open_page(page, f"{DEPT_URL}/create")
+    expect(page.locator("#name")).to_have_attribute("required", "")
+    expect(page.locator("#name")).to_have_attribute("maxlength", "255")
+    expect(page.locator("#phone")).to_have_attribute("maxlength", "255")
+    expect(page.locator("#fax")).to_have_attribute("maxlength", "34")
+    for css in ("#company_id_select", "#manager_id_select", "#location_id_location_select", "#notes"):
+        expect(page.locator(css)).to_be_attached()
 
 
-def test_department_04_default_form_values(page: Page):
-    """[Dept-4] Gia tri mac dinh cua form tao moi Department."""
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    expect(page.locator("input[name='name']")).to_have_value("")
+def test_department_03_create_required_only(page: Page, track):
+    """[Department-3] Them moi chi nhap Name."""
+    name = unique_name("PhongKeToan")
+    create_department_ok(page, track, name)
+
+    rows = find_in_list(page, DEPT_URL, name)
+    expect(rows).to_have_count(1)
+    open_edit(page, DEPT_URL, name)
+    expect(page.locator("#name")).to_have_value(name)
+    expect(page.locator("#location_id_location_select")).to_have_value("")
+
+
+def test_department_04_create_all_fields(page: Page, track):
+    """[Department-4] Them moi day du: Manager, Location, Phone, Fax, Notes; kiem tra
+    tren danh sach va trong form sua."""
+    loc = unique_name("VPHaNoi")
+    create_location_ok(page, track, loc)
+    name = unique_name("PhongCNTT")
+    create_department_ok(page, track, name, manager="(admin)", location=loc,
+                         phone="02438690000", fax="02438690001", notes="Phong IT tang 5")
+
+    row = find_in_list(page, DEPT_URL, name).first
+    expect(row).to_contain_text(loc)
+    expect(row).to_contain_text("Admin")
+    open_edit(page, DEPT_URL, name)
+    expect(page.locator("#phone")).to_have_value("02438690000")
+    expect(page.locator("#fax")).to_have_value("02438690001")
+    expect(page.locator("#notes")).to_have_value("Phong IT tang 5")
+    assert loc in selected_text(page, "#location_id_location_select")
+    assert "admin" in selected_text(page, "#manager_id_select").lower()
 
 
 def test_department_05_empty_name(page: Page):
-    """[Dept-5] Validation: Bo trong ten Department."""
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    save_form(page)
-    expect(error_alert(page).or_(page.locator(".has-error, .help-block"))).to_be_visible()
+    """[Department-5] Bo trong Name (co nhap Phone): bao loi phia trinh duyet, o lai form."""
+    open_page(page, f"{DEPT_URL}/create")
+    type_in(page, "#phone", "0909000111")
+    save(page)
+    expect(visible_text(page, MSG_REQUIRED)).to_be_visible()
+    expect(page).to_have_url(f"{DEPT_URL}/create")
+    expect(page.locator("#phone")).to_have_value("0909000111")
 
 
-def test_department_06_vietnamese_name(page: Page, dept_created):
-    """[Dept-6] Chuc nang: Nhap ten phong ban tieng Viet co dau & ky tu dac biet."""
-    name = unique_name("Phòng_NghiênCứu_&_PT")
-    dept_created.append(name)
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
-    expect(success_alert(page)).to_be_visible()
-    rows = find_in_table(page, name, DEPARTMENTS_URL)
+def test_department_06_name_only_spaces(page: Page):
+    """[Department-6] Name chi co khoang trang: may chu bao loi."""
+    open_page(page, f"{DEPT_URL}/create")
+    type_in(page, "#name", "      ")
+    save(page)
+    expect(err_alert(page)).to_contain_text(MSG_FORM_ERROR)
+    expect(field_error(page, "name")).to_contain_text(MSG_NAME_REQUIRED)
+
+
+def test_department_07_duplicate_name_same_location(page: Page, track):
+    """[Department-7] Trung ten trong cung cong ty, cung dia diem: bi chan."""
+    loc = unique_name("VPHue")
+    create_location_ok(page, track, loc)
+    name = unique_name("PhongNhanSu")
+    create_department_ok(page, track, name, location=loc)
+    create_department(page, track, name, location=loc)
+
+    expect(err_alert(page)).to_contain_text(MSG_FORM_ERROR)
+    expect(field_error(page, "name")).to_contain_text(MSG_DEPT_UNIQUE)
+    expect(find_in_list(page, DEPT_URL, name)).to_have_count(1)
+
+
+def test_department_08_same_name_other_location(page: Page, track):
+    """[Department-8] Cung ten nhung khac dia diem: duoc phep (quy tac unique theo company + location)."""
+    loc1 = unique_name("VPHCM")
+    loc2 = unique_name("VPCanTho")
+    create_location_ok(page, track, loc1)
+    create_location_ok(page, track, loc2)
+    name = unique_name("PhongKinhDoanh")
+    create_department_ok(page, track, name, location=loc1)
+    create_department_ok(page, track, name, location=loc2)
+
+    rows = find_in_list(page, DEPT_URL, name)
+    expect(rows).to_have_count(2)
+    expect(rows.filter(has_text=loc1)).to_have_count(1)
+    expect(rows.filter(has_text=loc2)).to_have_count(1)
+
+
+def test_department_09_name_max_length_255(page: Page, track):
+    """[Department-9] Name dai 255 ky tu: phai luu du.
+    Khao sat 04/12: chi luu 191 ky tu (#G17-BUG-02, cung nguyen nhan voi Location-8)."""
+    name = long_name(255)
+    track["departments"].append(name[:191])
+    create_department_ok(page, track, name)
+
+    rows = find_in_list(page, DEPT_URL, name[:40])
     expect(rows).to_have_count(1)
+    rows.first.get_by_role("link", name="Update").click()
+    page.wait_for_url(re.compile(r"/\d+/edit"))
+    saved = page.locator("#name").input_value()
+    assert len(saved) == 255, f"Ten luu duoc {len(saved)} ky tu, mat {255 - len(saved)} ky tu cuoi"
 
 
-def test_department_07_name_maxlength(page: Page):
-    """[Dept-7] Validation: Gioi han do dai toi da Department Name."""
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    name_input = page.locator("input[name='name']")
-    max_len = name_input.get_attribute("maxlength")
-    assert max_len is None or int(max_len) >= 191
-
-
-def test_department_08_cancel_create(page: Page):
-    """[Dept-8] Huy tao moi Department bang nut [Cancel]."""
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    page.locator("input[name='name']").fill("G17_Cancel_Dept")
-    page.locator("form a:has-text('Cancel'), form a.btn-link").first.click()
-    page.wait_for_url(re.compile(r"/departments$"), timeout=15000)
-    expect(page).to_have_url(re.compile(r"/departments"))
-
-
-def test_department_09_create_required_only(page: Page, dept_created):
-    """[Dept-9] Them moi Department toi thieu (Happy Path)."""
-    name = unique_name("PhongKeToan")
-    dept_created.append(name)
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
-    expect(success_alert(page)).to_contain_text(MSG_DEPT_CREATED)
-    rows = find_in_table(page, name, DEPARTMENTS_URL)
+def test_department_10_vietnamese_and_special_chars(page: Page, track):
+    """[Department-10] Ten phong ban tieng Viet co dau, ky tu & ( ) - /."""
+    name = f"G17_PhÃ²ng NghiÃªn cá»©u & PhÃ¡t triá»ƒn (R&D) - Khá»‘i Ká»¹ thuáº­t/{time.time_ns() // 1_000_000}"
+    create_department_ok(page, track, name)
+    rows = find_in_list(page, DEPT_URL, name)
     expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("PhÃ²ng NghiÃªn cá»©u & PhÃ¡t triá»ƒn (R&D)")
 
 
-def test_department_10_create_full_info(page: Page, dept_created):
-    """[Dept-10] Them moi Department voi day du thong tin da truong va verify sau khi luu."""
-    name = unique_name("PhongCNTT_ToanDien")
-    dept_created.append(name)
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
-    expect(success_alert(page)).to_contain_text(MSG_DEPT_CREATED)
+def test_department_11_html_in_name(page: Page, track):
+    """[Department-11] Ten chua the HTML/script: hien dang chu, khong thuc thi."""
+    dialogs = []
+    page.on("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
+    stamp = time.time_ns() // 1_000_000
+    name = f"G17_<b>PhongIT{stamp}</b><img src=x onerror=alert({stamp})>"
+    create_department_ok(page, track, name)
 
-    rows = find_in_table(page, name, DEPARTMENTS_URL)
+    rows = find_in_list(page, DEPT_URL, f"PhongIT{stamp}")
     expect(rows).to_have_count(1)
-    edit_btn = rows.first.locator("a[href*='/edit']").first
-    edit_btn.click()
-    expect(page.locator("input[name='name']")).to_have_value(name)
+    expect(rows.first).to_contain_text(f"<b>PhongIT{stamp}</b>")
+    expect(rows.first.locator("b, img[src='x']")).to_have_count(0)
+    assert dialogs == [], f"Ma JavaScript da duoc thuc thi: {dialogs}"
 
 
-def test_department_11_search_exact_name(page: Page, dept_created):
-    """[Dept-11] Tim kiem dung ten Department qua API response."""
-    name = unique_name("TimKiem_Dept")
-    dept_created.append(name)
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
+def test_department_12_phone_fax_format_and_length(page: Page, track):
+    """[Department-12] Phone/Fax: chu cai, ky tu dac biet phai bi tu choi; Phone 30 chu so
+    (duoi maxlength 255) phai luu du.
+    Khao sat 04/12: chuoi chu duoc luu (#G17-BUG-05); Phone dai bi cat con 20 ky tu (#G17-BUG-03)."""
+    name = unique_name("PhongSoDT")
+    create_department(page, track, name, phone="abc_!@#$%^&", fax="khong co fax")
+    page.wait_for_load_state("networkidle")
+    accepted_text = page.url.rstrip("/") == DEPT_URL
 
-    rows = find_in_table(page, name, DEPARTMENTS_URL)
-    expect(rows).to_have_count(1)
+    long_phone = "0" + "9" * 29  # 30 chu so
+    name2 = unique_name("PhongSoDai")
+    create_department_ok(page, track, name2, phone=long_phone)
+    open_edit(page, DEPT_URL, name2)
+    saved_phone = page.locator("#phone").input_value()
+
+    problems = []
+    if accepted_text:
+        problems.append("Phone/Fax chua chu cai, ky tu dac biet van duoc luu")
+    if saved_phone != long_phone:
+        problems.append(f"Phone 30 chu so chi con '{saved_phone}' ({len(saved_phone)} ky tu)")
+    assert not problems, "; ".join(problems)
 
 
-def test_department_12_search_no_match(page: Page):
-    """[Dept-12] Tim kiem tu khoa khong ton tai."""
-    fake_kw = f"KhongCo_Dept_{unique_name('None')}"
-    find_in_table(page, fake_kw, DEPARTMENTS_URL)
+def test_department_13_search_partial_and_exact(page: Page, track):
+    """[Department-13] Tim theo mot phan ten (2 ket qua) va ten day du (1 ket qua)."""
+    token = unique_name("PhongTim")
+    create_department_ok(page, track, f"{token}_KeToan")
+    create_department_ok(page, track, f"{token}_NhanSu")
+
+    expect(find_in_list(page, DEPT_URL, token)).to_have_count(2)
+    expect(search_current(page, f"{token}_NhanSu")).to_have_count(1)
+
+
+def test_department_14_search_no_result(page: Page):
+    """[Department-14] Tim tu khoa khong ton tai."""
+    find_in_list(page, DEPT_URL, f"KhongCoPhong_{time.time_ns()}")
     expect(no_records(page)).to_contain_text(MSG_NO_RECORDS)
 
 
-def test_department_13_pagination(page: Page):
-    """[Dept-13] Phan trang va thay doi so luong ban ghi hien thi (kiem tra chuyen trang 2)."""
-    page.goto(DEPARTMENTS_URL)
-    expect(page.locator(".fixed-table-loading.open")).to_have_count(0)
-    expect(page.locator(".fixed-table-pagination").first).to_be_visible()
-    next_btn = page.locator(".page-next a, li.page-next a").first
-    if next_btn.is_visible() and page.locator("li.page-next.disabled").count() == 0:
-        next_btn.click()
-        expect(page.locator(".fixed-table-loading.open")).to_have_count(0)
-        expect(page.locator("li.page-number.active, li.page-item.active").first).to_contain_text("2")
+def test_department_15_edit_many_times(page: Page, track):
+    """[Department-15] Sua lien tiep: gan Manager -> doi Location -> doi ten; moi lan luu
+    deu kiem tra, cuoi cung tai lai trang xem du lieu."""
+    loc1 = unique_name("VPCu")
+    loc2 = unique_name("VPMoi")
+    create_location_ok(page, track, loc1)
+    create_location_ok(page, track, loc2)
+    name = unique_name("PhongSua")
+    new_name = unique_name("PhongSuaXong")
+    track["departments"].append(new_name)
+    create_department_ok(page, track, name, location=loc1)
+
+    open_edit(page, DEPT_URL, name)
+    pick_admin(page, "#manager_id_select")
+    save(page)
+    expect(ok_alert(page)).to_contain_text(MSG_DEPT_UPDATED)
+
+    open_edit(page, DEPT_URL, name)
+    pick(page, "#location_id_location_select", loc2)
+    save(page)
+    expect(ok_alert(page)).to_contain_text(MSG_DEPT_UPDATED)
+    expect(find_in_list(page, DEPT_URL, name).first).to_contain_text(loc2)
+
+    open_edit(page, DEPT_URL, name)
+    type_in(page, "#name", new_name)
+    save(page)
+    expect(ok_alert(page)).to_contain_text(MSG_DEPT_UPDATED)
+
+    open_edit(page, DEPT_URL, new_name)
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    assert loc2 in selected_text(page, "#location_id_location_select")
+    assert "admin" in selected_text(page, "#manager_id_select").lower()
 
 
-def test_department_14_edit_form_display(page: Page, dept_created):
-    """[Dept-14] Kiem tra giao dien form chinh sua Department."""
-    name = unique_name("MoFormSua_Dept")
-    dept_created.append(name)
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
+def test_department_16_cancel_edit(page: Page, track):
+    """[Department-16] Doi ten va Phone roi bam Cancel: du lieu giu nguyen."""
+    name = unique_name("PhongHuySua")
+    create_department_ok(page, track, name, phone="0281111222")
 
-    rows = find_in_table(page, name, DEPARTMENTS_URL)
-    edit_btn = rows.first.locator("a[href*='/edit']").first
-    expect(edit_btn).to_be_visible()
-    edit_btn.click()
-    expect(page.locator("input[name='name']")).to_have_value(name)
+    open_edit(page, DEPT_URL, name)
+    type_in(page, "#name", name + "_DOI")
+    type_in(page, "#phone", "0283333444")
+    page.get_by_role("link", name="Cancel").click()
+    page.wait_for_url(re.compile(r"/departments"))
 
-
-def test_department_15_cancel_edit(page: Page, dept_created):
-    """[Dept-15] Huy sua Department bang nut [Cancel]."""
-    name = unique_name("HuySua_Dept")
-    dept_created.append(name)
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
-
-    rows = find_in_table(page, name, DEPARTMENTS_URL)
-    edit_btn = rows.first.locator("a[href*='/edit']").first
-    expect(edit_btn).to_be_visible()
-    edit_btn.click()
-    page.locator("form a:has-text('Cancel'), form a.btn-link").first.click()
-    page.wait_for_url(re.compile(r"/departments$"), timeout=15000)
-    expect(page).to_have_url(re.compile(r"/departments"))
+    open_edit(page, DEPT_URL, name)
+    expect(page.locator("#name")).to_have_value(name)
+    expect(page.locator("#phone")).to_have_value("0281111222")
 
 
-def test_department_16_iterative_edits(page: Page, dept_created):
-    """[Dept-16] Quy trinh sua doi lien hoan (Iterative Edits): Sua ten lan 1 -> Luu -> Sua lan 2 -> Luu -> Verify."""
-    name = unique_name("PhongBan_Goc")
-    new_name1 = unique_name("PhongBan_Sua1")
-    new_name2 = unique_name("PhongBan_Sua2")
-    dept_created.extend([name, new_name1, new_name2])
+def test_department_17_cancel_then_delete(page: Page, track):
+    """[Department-17] Bam Cancel o hop xac nhan (van con), sau do xoa that."""
+    name = unique_name("PhongXoa")
+    create_department_ok(page, track, name)
 
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
+    find_in_list(page, DEPT_URL, name).first.get_by_role("link", name="Delete", exact=True).click()
+    expect(visible_text(page, f"Are you sure you wish to delete: {name}")).to_be_visible()
+    page.get_by_role("button", name="Cancel").click()
+    expect(find_in_list(page, DEPT_URL, name)).to_have_count(1)
 
-    # Lan sua 1
-    rows = find_in_table(page, name, DEPARTMENTS_URL)
-    rows.first.locator("a[href*='/edit']").first.click()
-    page.locator("input[name='name']").fill(new_name1)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
-    expect(success_alert(page)).to_contain_text(MSG_DEPT_UPDATED)
-
-    # Lan sua 2
-    rows2 = find_in_table(page, new_name1, DEPARTMENTS_URL)
-    rows2.first.locator("a[href*='/edit']").first.click()
-    page.locator("input[name='name']").fill(new_name2)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
-    expect(success_alert(page)).to_contain_text(MSG_DEPT_UPDATED)
-
-    # Verify ten cuoi cung
-    rows3 = find_in_table(page, new_name2, DEPARTMENTS_URL)
-    expect(rows3).to_have_count(1)
-
-
-def test_department_17_cancel_delete(page: Page, dept_created):
-    """[Dept-17] Huy thao tac xoa Department tai popup xac nhan."""
-    name = unique_name("HuyXoa_Dept")
-    dept_created.append(name)
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
-
-    rows = find_in_table(page, name, DEPARTMENTS_URL)
-    del_btn = rows.first.locator("button.delete-asset, a.delete-asset, a[data-toggle='modal'][href*='delete'], button[data-toggle='modal']").first
-    expect(del_btn).to_be_visible()
-    del_btn.click()
-    close_btn = page.locator("#dataConfirmModal button[data-dismiss='modal'], .modal-footer button:has-text('Cancel')").first
-    expect(close_btn).to_be_visible()
-    close_btn.click()
-    rows_after = find_in_table(page, name, DEPARTMENTS_URL)
-    expect(rows_after).to_have_count(1)
-
-
-def test_department_18_delete_unused(page: Page):
-    """[Dept-18] Xoa Department hop le chua co nhan vien."""
-    name = unique_name("XoaXong_Dept")
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    page.locator("input[name='name']").fill(name)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
-
-    rows = find_in_table(page, name, DEPARTMENTS_URL)
-    del_btn = rows.first.locator("button.delete-asset, a.delete-asset, a[data-toggle='modal'][href*='delete'], button[data-toggle='modal']").first
-    expect(del_btn).to_be_visible()
-    del_btn.click()
-    confirm_btn = page.locator("#dataConfirmModal #dataConfirmOK, button#dataConfirmOK, button:has-text('Yes'), .modal-dialog button[type='submit']").first
-    expect(confirm_btn).to_be_visible()
-    confirm_btn.click()
-    expect(success_alert(page)).to_be_visible()
-
-    find_in_table(page, name, DEPARTMENTS_URL)
+    find_in_list(page, DEPT_URL, name).first.get_by_role("link", name="Delete", exact=True).click()
+    page.get_by_role("button", name="Yes").click()
+    expect(ok_alert(page)).to_contain_text(MSG_DEPT_DELETED)
+    find_in_list(page, DEPT_URL, name)
     expect(no_records(page)).to_contain_text(MSG_NO_RECORDS)
 
 
-def test_department_19_cross_module_user_constraint(page: Page, dept_created, user_created):
-    """[Dept-19] Rang buoc lien module: Department co User truc thuoc -> Kiem tra co che bao ve du lieu khi xoa."""
-    dept_name = unique_name("Dept_NhanSu")
-    un = unique_name("staff")
-    dept_created.append(dept_name)
-    user_created.append(un)
+def test_department_18_cannot_delete_department_with_user(page: Page, track):
+    """[Department-18] Phong ban dang co nguoi dung: nut Delete bi khoa, ban ghi van con."""
+    name = unique_name("PhongCoNguoi")
+    create_department_ok(page, track, name)
+    create_user_ok(page, track, "ThanhVien", new_username("tvpb"), department=name)
 
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    page.locator("input[name='name']").fill(dept_name)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
-
-    # Kiem tra Department ton tai tren danh sach
-    rows = find_in_table(page, dept_name, DEPARTMENTS_URL)
-    expect(rows).to_have_count(1)
+    row = find_in_list(page, DEPT_URL, name).first
+    assert users_count(row) == "1"
+    assert delete_button_disabled(row), "Phong ban co nguoi dung nhung van xoa duoc"
+    expect(row.get_by_text(MSG_CANNOT_DELETE)).to_be_attached()
 
 
-def test_department_20_bulk_actions_selection(page: Page, dept_created):
-    """[Dept-20] Kiem tra chuc nang chon hang loat (Bulk Selection) tren bang danh sach."""
-    name1 = unique_name("Bulk_Dept_1")
-    name2 = unique_name("Bulk_Dept_2")
-    dept_created.extend([name1, name2])
+def test_department_19_user_count_when_moving_user(page: Page, track):
+    """[Department-19] Lien ket User - Department: them user vao phong A (A=1), chuyen sang
+    phong B (A=0, B=1); A het nguoi thi xoa duoc, B co nguoi thi bi khoa."""
+    dept_a = unique_name("PhongA")
+    dept_b = unique_name("PhongB")
+    create_department_ok(page, track, dept_a)
+    create_department_ok(page, track, dept_b)
+    username = new_username("chuyenpb")
+    create_user_ok(page, track, "ChuyenPhong", username, department=dept_a)
 
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    page.locator("input[name='name']").fill(name1)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
+    rows = find_in_list(page, DEPT_URL, dept_a)
+    assert users_count(rows.first) == "1"
 
-    page.goto(f"{DEPARTMENTS_URL}/create")
-    page.locator("input[name='name']").fill(name2)
-    save_form(page)
-    page.wait_for_url(DEPARTMENTS_URL)
+    open_edit(page, USER_URL, username)
+    pick(page, "#department_select", dept_b)
+    save(page)
+    expect(ok_alert(page)).to_contain_text(MSG_USER_UPDATED)
 
-    # Kiem tra o checkbox dau dong hoat dong
-    page.goto(DEPARTMENTS_URL)
-    checkboxes = page.locator("input[name='btSelectItem']")
-    if checkboxes.count() > 0:
-        expect(checkboxes.first).to_be_attached()
+    row_a = find_in_list(page, DEPT_URL, dept_a).first
+    assert users_count(row_a) == "0"
+    assert not delete_button_disabled(row_a)
+    row_b = find_in_list(page, DEPT_URL, dept_b).first
+    assert users_count(row_b) == "1"
+    assert delete_button_disabled(row_b)
+
+
+def test_department_20_bulk_delete(page: Page, track):
+    """[Department-20] Chon 2 phong ban trong (checkbox), Bulk Actions > Delete: ca 2 bi xoa."""
+    token = unique_name("PhongXoaLoat")
+    create_department_ok(page, track, f"{token}_1")
+    create_department_ok(page, track, f"{token}_2")
+
+    rows = find_in_list(page, DEPT_URL, token)
+    expect(rows).to_have_count(2)
+    for i in range(2):
+        rows.nth(i).locator("input[type='checkbox']").check()
+    expect(page.get_by_text("2 selected")).to_be_visible()
+    page.locator("select[name='bulk_actions']").select_option(label="Delete")
+    page.get_by_role("button", name="Go").click()
+    yes = page.get_by_role("button", name="Yes").filter(visible=True)
+    if yes.count():
+        yes.first.click()
+    expect(ok_alert(page)).to_contain_text(MSG_DEPT_BULK_DELETED)
+    find_in_list(page, DEPT_URL, token)
+    expect(no_records(page)).to_contain_text(MSG_NO_RECORDS)
 
 
 # =====================================================================
-# 7. MODULE 3: USERS (QUAN LY NGUOI DUNG - 30 TEST CASES)
+# 7. USER (30 test case)
 # =====================================================================
-
-def test_user_01_list_display(page: Page):
-    """[User-1] Giao dien man hinh danh sach Users."""
-    page.goto(USERS_URL)
-    expect(page).to_have_title(re.compile(r"Users", re.I))
-    expect(page.locator(".bootstrap-table table, table.table").first).to_be_visible()
-
-
-def test_user_02_create_form_and_tabs(page: Page):
-    """[User-2] Giao dien form tao moi User va cac tab."""
-    page.goto(f"{USERS_URL}/create")
-    expect(page.locator("input[name='first_name']").first).to_be_visible()
-    expect(page.locator("input[name='username']:not([type='hidden'])").first).to_be_visible()
-    expect(page.locator("a[data-toggle='tab'], .nav-tabs li a").first).to_be_visible()
+def test_user_01_list_screen(page: Page):
+    """[User-1] Man hinh danh sach Users: tieu de, cot, nut tao moi, Export, tim kiem."""
+    open_page(page, USER_URL)
+    expect(page).to_have_title(re.compile("Users"))
+    headers = header_texts(page)
+    for col in ("Username", "Name", "Title", "Email", "Department"):
+        assert col in headers, f"Thieu cot {col}. Cac cot hien co: {headers}"
+    expect(page.locator("button[name='btnAdd']")).to_be_visible()
+    expect(page.locator("button[name='btnExport']")).to_be_visible()
+    expect(page.locator(".bootstrap-table .search input")).to_be_visible()
 
 
-def test_user_03_required_marks(page: Page):
-    """[User-3] Ky hieu bat buoc (*) tai cac truong First Name, Username, Password."""
-    page.goto(f"{USERS_URL}/create")
-    fn_label = page.locator("label[for='first_name'], label:has-text('First Name')").first
-    un_label = page.locator("label[for='username'], label:has-text('Username')").first
-    expect(fn_label).to_be_visible()
-    expect(un_label).to_be_visible()
+def test_user_02_create_form_layout(page: Page):
+    """[User-2] Form tao user: 2 tab Information/Permissions, truong bat buoc, o Password
+    chi hien khi tick 'This user can login'."""
+    open_page(page, f"{USER_URL}/create")
+    expect(page.locator("#first_name")).to_have_attribute("required", "")
+    expect(page.locator("#username")).to_have_attribute("required", "")
+    expect(page.locator("#first_name")).to_have_attribute("maxlength", "191")
+    expect(page.locator("#password")).to_be_hidden()
+
+    page.locator("#activated").check()
+    expect(page.locator("#password")).to_be_visible()
+    expect(page.locator("#password_confirm")).to_be_visible()
+
+    page.get_by_role("link", name="Permissions").click()
+    expect(page.locator("label[for='superuser_inherit']")).to_be_visible()
+    expect(page.locator("#superuser_inherit")).to_be_checked()
+    page.get_by_role("link", name="Information").click()
+    expect(page.locator("#first_name")).to_be_visible()
 
 
-def test_user_04_default_form_values(page: Page):
-    """[User-4] Gia tri mac dinh cua form tao moi."""
-    page.goto(f"{USERS_URL}/create")
-    expect(page.locator("input[name='first_name']")).to_have_value("")
-    expect(page.locator("input[name='last_name']")).to_have_value("")
+def test_user_03_default_values(page: Page):
+    """[User-3] Gia tri mac dinh: cac checkbox chua tick, o text trong, moi quyen = Inherit."""
+    open_page(page, f"{USER_URL}/create")
+    for css in ("#activated", "#send_welcome", "#vip", "#remote", "#autoassign_licenses"):
+        expect(page.locator(css)).not_to_be_checked()
+    for css in ("#first_name", "#last_name", "#employee_num", "#jobtitle", "#phone"):
+        expect(page.locator(css)).to_have_value("")
+    inherit = page.locator("input[type='radio'][id$='_inherit']")
+    assert inherit.count() > 50
+    assert page.locator("input[type='radio'][id$='_inherit']:checked").count() == inherit.count(), \
+        "Co quyen khong o trang thai Inherit khi tao moi"
 
 
-def test_user_05_default_permissions(page: Page):
-    """[User-5] Gia tri mac dinh ma tran phan quyen tab Permissions."""
-    page.goto(f"{USERS_URL}/create")
-    perm_tab = page.locator("a[href*='permission'], a:has-text('Permissions')").first
-    if perm_tab.is_visible():
-        perm_tab.click()
-        expect(page.locator(".tab-pane.active, #permissions, #tab-permissions").first).to_be_visible()
+def test_user_04_create_minimum(page: Page, track):
+    """[User-4] Tao user chi voi First Name + Username (khong cho dang nhap)."""
+    username = new_username("toithieu")
+    create_user_ok(page, track, "ToiThieu", username)
 
-
-def test_user_06_empty_first_and_username(page: Page):
-    """[User-6] Validation bo trong First Name & Username."""
-    page.goto(f"{USERS_URL}/create")
-    save_form(page)
-    expect(error_alert(page).or_(page.locator(".has-error, .help-block"))).to_be_visible()
-
-
-def test_user_07_empty_username(page: Page):
-    """[User-7] Validation bo trong Username."""
-    page.goto(f"{USERS_URL}/create")
-    fill_user_form(page, first_name="Linh", username="", password="Password123!", confirm="Password123!")
-    save_form(page)
-    expect(error_alert(page).or_(page.locator(".has-error, .help-block"))).to_be_visible()
-
-
-def test_user_08_duplicate_username(page: Page):
-    """[User-8] Validation Username da ton tai ('admin')."""
-    page.goto(f"{USERS_URL}/create")
-    fill_user_form(page, first_name="Duplicate", username="admin", password="Password123!", confirm="Password123!")
-    save_form(page)
-    expect(error_alert(page).or_(page.locator(".has-error, .help-block"))).to_be_visible()
-
-
-def test_user_09_invalid_email(page: Page):
-    """[User-9] Validation Email sai dinh dang."""
-    page.goto(f"{USERS_URL}/create")
-    un = unique_name("badmail")
-    fill_user_form(page, first_name="Test", username=un, email="invalid-email-format", password="Password123!", confirm="Password123!")
-    save_form(page)
-    expect(error_alert(page).or_(page.locator(".has-error, input:invalid"))).to_be_visible()
-
-
-def test_user_10_short_password(page: Page):
-    """[User-10] Validation Mat khau qua ngan (< 8 ky tu)."""
-    page.goto(f"{USERS_URL}/create")
-    un = unique_name("shortpwd")
-    fill_user_form(page, first_name="Test", username=un, password="123", confirm="123")
-    save_form(page)
-    expect(error_alert(page).or_(page.locator(".has-error, .help-block"))).to_be_visible()
-
-
-def test_user_11_username_maxlength(page: Page):
-    """[User-11] Validation do dai Username vuot gioi han."""
-    page.goto(f"{USERS_URL}/create")
-    un_input = page.locator("input[name='username']:not([type='hidden'])").first
-    expect(un_input).to_be_visible()
-    max_len = un_input.get_attribute("maxlength")
-    assert max_len is None or int(max_len) >= 50
-
-
-def test_user_12_vietnamese_name(page: Page, user_created):
-    """[User-12] Tieng Viet co dau va ky tu dac biet."""
-    un = unique_name("vnu")
-    user_created.append(un)
-    page.goto(f"{USERS_URL}/create")
-    fill_user_form(page, first_name="Trọng Linh", last_name="Bùi", username=un, password="Password123!", confirm="Password123!")
-    save_form(page)
-    page.wait_for_url(USERS_URL)
-    expect(success_alert(page)).to_be_visible()
-
-
-def test_user_13_create_minimum_fields(page: Page, user_created):
-    """[User-13] Them moi User truong bat buoc toi thieu (Happy Path)."""
-    un = unique_name("minu")
-    user_created.append(un)
-    page.goto(f"{USERS_URL}/create")
-    fill_user_form(page, first_name="MinUser", username=un, password="Password123!", confirm="Password123!")
-    save_form(page)
-    page.wait_for_url(USERS_URL)
-    expect(success_alert(page)).to_contain_text(MSG_USER_CREATED)
-    rows = find_in_table(page, un, USERS_URL)
+    rows = find_in_list(page, USER_URL, username)
     expect(rows).to_have_count(1)
+    open_edit(page, USER_URL, username)
+    expect(page.locator("#first_name")).to_have_value("ToiThieu")
+    expect(page.locator("input[name='activated']")).not_to_be_checked()
 
 
-def test_user_14_create_full_info(page: Page, user_created):
-    """[User-14] Them moi User voi tron ven 12 truong thong tin chi tiet va verify sau khi luu."""
-    un = unique_name("fullu")
-    user_created.append(un)
-    page.goto(f"{USERS_URL}/create")
-    fill_user_form(
-        page, first_name="Linh", last_name="Bui", username=un,
-        email=f"{un}@st.hcmuaf.edu.vn", password="Password123!", confirm="Password123!",
-        jobtitle="Software QA Tester", employee_num="G17-21130420", phone="0987654321"
-    )
-    save_form(page)
-    page.wait_for_url(USERS_URL)
-    expect(success_alert(page)).to_contain_text(MSG_USER_CREATED)
+def test_user_05_create_login_user_and_login(page: Page, browser: Browser, track):
+    """[User-5] Tao user co quyen dang nhap + mat khau 14 ky tu, roi dang nhap bang user do."""
+    username = new_username("dangnhap")
+    create_user_ok(page, track, "DangNhap", username, password=PASSWORD)
 
-    # Mo lai verify cac truong da luu
-    rows = find_in_table(page, un, USERS_URL)
+    other = login_as(browser, username, PASSWORD)
+    try:
+        expect(other.locator("div.alert-success")).to_contain_text(MSG_LOGIN_OK)
+        expect(other).not_to_have_url(re.compile(r"/login"))
+    finally:
+        other.context.close()
+
+
+def test_user_06_create_all_fields(page: Page, track):
+    """[User-6] Tao user nhap day du 15 truong + Department, Location, Manager;
+    kiem tra danh sach va form sua."""
+    loc = unique_name("VPDaLat")
+    dept = unique_name("PhongQA")
+    create_location_ok(page, track, loc)
+    create_department_ok(page, track, dept)
+    username = new_username("daydu")
+    info = {
+        "last_name": "Bui", "email": f"{username}@st.hcmuaf.edu.vn", "employee_num": f"NV-{username[-6:]}",
+        "jobtitle": "Software Tester", "phone": "0987654321", "mobile": "0912345678",
+        "website": "https://hcmuaf.edu.vn", "address": "Khu pho 6, Linh Trung", "city": "Thu Duc",
+        "state": "TP HCM", "zip": "700000",
+    }
+    create_user_ok(page, track, "Linh", username, department=dept, location=loc,
+                   manager="(admin)", notes="Tao boi G17", **info)
+
+    row = find_in_list(page, USER_URL, username).first
+    expect(row).to_contain_text(dept)
+    expect(row).to_contain_text("Software Tester")
+    open_edit(page, USER_URL, username)
+    for field, value in info.items():
+        expect(page.locator(f"#{field}")).to_have_value(value)
+    assert dept in selected_text(page, "#department_select")
+    assert loc in selected_text(page, "#location_id_location_select")
+    assert "admin" in selected_text(page, "#manager_id_select").lower()
+
+
+def test_user_07_empty_first_name(page: Page):
+    """[User-7] Bo trong First Name (co Username): bao loi, o lai form."""
+    open_page(page, f"{USER_URL}/create")
+    type_in(page, "#username", new_username("thieuten"))
+    save(page)
+    expect(field_group(page, "first_name")).to_contain_text(MSG_REQUIRED)
+    expect(page).to_have_url(f"{USER_URL}/create")
+
+
+def test_user_08_empty_username(page: Page):
+    """[User-8] Bo trong Username (co First Name, Last Name): bao loi, giu du lieu da nhap."""
+    open_page(page, f"{USER_URL}/create")
+    type_in(page, "#first_name", "Thieu")
+    type_in(page, "#last_name", "Username")
+    save(page)
+    expect(field_group(page, "username")).to_contain_text(MSG_REQUIRED)
+    expect(page.locator("#last_name")).to_have_value("Username")
+
+
+def test_user_09_names_only_spaces(page: Page):
+    """[User-9] First Name va Username chi co khoang trang: may chu bao 2 loi de doc.
+    Khao sat 04/12: loi Username hien 'The username field is required unless ldap import
+    is in 1.' (lo dieu kien ky thuat, #G17-BUG-06)."""
+    open_page(page, f"{USER_URL}/create")
+    type_in(page, "#first_name", "   ")
+    type_in(page, "#username", "   ")
+    save(page)
+
+    expect(err_alert(page)).to_contain_text(MSG_FORM_ERROR)
+    expect(field_error(page, "first_name")).to_contain_text(MSG_FIRST_NAME_REQUIRED)
+    message = field_error(page, "username").inner_text().strip()
+    assert message == MSG_USERNAME_REQUIRED, f"Thong bao loi Username: '{message}'"
+
+
+def test_user_10_duplicate_username_any_case(page: Page, track):
+    """[User-10] Username da ton tai (admin) va viet hoa (ADMIN): deu bi chan."""
+    for username in ("admin", "ADMIN"):
+        open_page(page, f"{USER_URL}/create")
+        type_in(page, "#first_name", "TrungTen")
+        type_in(page, "#username", username)
+        save(page)
+        expect(err_alert(page)).to_contain_text(MSG_FORM_ERROR)
+        expect(field_error(page, "username")).to_contain_text(MSG_USERNAME_UNIQUE)
+
+
+def test_user_11_invalid_email_formats(page: Page):
+    """[User-11] Email sai dinh dang (3 dang khac nhau): deu bao loi, khong luu."""
+    open_page(page, f"{USER_URL}/create")
+    type_in(page, "#first_name", "Email")
+    type_in(page, "#username", new_username("saiemail"))
+    for bad in ("khongphaiemail", "linh@", "@hcmuaf.edu.vn"):
+        type_in(page, "#email", bad)
+        save(page)
+        expect(field_group(page, "email")).to_contain_text(MSG_EMAIL_INVALID)
+        expect(page).to_have_url(f"{USER_URL}/create")
+
+
+def test_user_12_password_too_short(page: Page, track):
+    """[User-12] Mat khau 11 ky tu (duoi 12): bao loi do dai, khong tao user."""
+    username = new_username("mkngan")
+    create_user(page, track, "MatKhau", username, password="Abc@1234567")
+    expect(err_alert(page)).to_contain_text(MSG_FORM_ERROR)
+    expect(visible_text(page, MSG_PW_MIN)).to_be_visible()
+    find_in_list(page, USER_URL, username)
+    expect(no_records(page)).to_be_visible()
+
+
+def test_user_13_password_confirm_mismatch(page: Page, track):
+    """[User-13] Mat khau xac nhan khac mat khau: bao loi, khong tao user."""
+    username = new_username("mklech")
+    create_user(page, track, "MatKhau", username, password=PASSWORD, confirm=PASSWORD + "x")
+    expect(err_alert(page)).to_contain_text(MSG_FORM_ERROR)
+    expect(visible_text(page, MSG_PW_CONFIRM)).to_be_visible()
+    find_in_list(page, USER_URL, username)
+    expect(no_records(page)).to_be_visible()
+
+
+def test_user_14_username_with_spaces(page: Page, track):
+    """[User-14] Username chua khoang trang ('g17 linh 123'): phai bi tu choi.
+    Khao sat 04/12: van tao duoc va dang nhap duoc (#G17-BUG-07)."""
+    username = f"g17 linh {time.time_ns() // 1_000_000}"
+    create_user(page, track, "CoDauCach", username)
+    page.wait_for_load_state("networkidle")
+    created = page.url.rstrip("/") == USER_URL
+    assert not created, f"Username '{username}' co khoang trang van duoc tao"
+
+
+def test_user_15_first_name_max_length_191(page: Page, track):
+    """[User-15] First Name dung 191 ky tu (bang maxlength): luu du; go them ky tu 192 bi chan."""
+    first = long_name(191)
+    username = new_username("ten191")
+    open_page(page, f"{USER_URL}/create")
+    type_in(page, "#first_name", first)
+    page.locator("#first_name").press_sequentially("Z")
+    expect(page.locator("#first_name")).to_have_value(first)
+    track["users"].append(username)
+    type_in(page, "#username", username)
+    save(page)
+    expect(ok_alert(page)).to_contain_text(MSG_USER_CREATED)
+
+    open_edit(page, USER_URL, username)
+    expect(page.locator("#first_name")).to_have_value(first)
+
+
+def test_user_16_vietnamese_names(page: Page, track):
+    """[User-16] Ho ten, chuc danh tieng Viet co dau: luu va hien dung tren danh sach."""
+    username = new_username("tiengviet")
+    create_user_ok(page, track, "Trá»ng Linh", username, last_name="BÃ¹i", jobtitle="Kiá»ƒm thá»­ viÃªn",
+                   city="Thá»§ Äá»©c")
+    row = find_in_list(page, USER_URL, username).first
+    expect(row).to_contain_text("Trá»ng Linh")
+    expect(row).to_contain_text("BÃ¹i")
+    expect(row).to_contain_text("Kiá»ƒm thá»­ viÃªn")
+
+
+def test_user_17_html_script_in_fields(page: Page, track):
+    """[User-17] First Name, Title chua ma HTML/script: hien dang chu, khong thuc thi."""
+    dialogs = []
+    page.on("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
+    stamp = time.time_ns() // 1_000_000
+    username = new_username("xss")
+    create_user_ok(page, track, f"<script>alert({stamp})</script>", username,
+                   jobtitle=f"<b>Title{stamp}</b>")
+    row = find_in_list(page, USER_URL, username).first
+    expect(row).to_contain_text(f"<b>Title{stamp}</b>")
+    expect(row.locator("b", has_text=f"Title{stamp}")).to_have_count(0)
+    row.get_by_role("link", name=username).first.click()  # mo trang chi tiet user
+    page.wait_for_url(re.compile(r"/users/\d+$"))
+    page.wait_for_load_state("networkidle")
+    assert dialogs == [], f"Ma JavaScript da duoc thuc thi: {dialogs}"
+
+
+def test_user_18_phone_mobile_format(page: Page, track):
+    """[User-18] Phone, Mobile nhap chu cai va ky tu dac biet: phai bi tu choi.
+    Khao sat 04/12: van luu (#G17-BUG-05, cung loi voi Department-12)."""
+    username = new_username("sodt")
+    create_user(page, track, "SoDienThoai", username, phone="abc_!@#$%^&", mobile="khong co so")
+    page.wait_for_load_state("networkidle")
+    created = page.url.rstrip("/") == USER_URL
+    assert not created, "Phone/Mobile chua chu cai, ky tu dac biet van duoc luu"
+
+
+def test_user_19_duplicate_employee_number(page: Page, track):
+    """[User-19] 2 nguoi dung cung Employee Number: user thu 2 phai bi chan.
+    Khao sat 04/12: ca 2 deu tao duoc (#G17-BUG-08)."""
+    emp = f"NV-{time.time_ns() // 1_000_000}"
+    user1 = new_username("manv1")
+    user2 = new_username("manv2")
+    create_user_ok(page, track, "NhanVienMot", user1, employee_num=emp)
+    create_user(page, track, "NhanVienHai", user2, employee_num=emp)
+    page.wait_for_load_state("networkidle")
+    second_created = page.url.rstrip("/") == USER_URL
+
+    if second_created:  # ghi lai bang chung: user 2 mang dung ma cua user 1
+        open_edit(page, USER_URL, user2)
+        expect(page.locator("#employee_num")).to_have_value(emp)
+    assert not second_created, f"User {user2} van duoc tao voi Employee Number {emp} da thuoc ve {user1}"
+
+
+def test_user_20_clone_user(page: Page, track):
+    """[User-20] Clone user: form moi co san Department, Location, Title; Username trong
+    de nhap moi; luu ban sao thanh cong."""
+    loc = unique_name("VPClone")
+    dept = unique_name("PhongClone")
+    create_location_ok(page, track, loc)
+    create_department_ok(page, track, dept)
+    source = new_username("goc")
+    create_user_ok(page, track, "Goc", source, department=dept, location=loc, jobtitle="Ky su mang")
+
+    find_in_list(page, USER_URL, source).first.get_by_role("link", name="Clone Item").click()
+    page.wait_for_url(re.compile(r"/clone"))
+    page.wait_for_load_state("networkidle")
+    expect(page.locator("#username")).to_have_value("")
+    expect(page.locator("#jobtitle")).to_have_value("Ky su mang")
+    assert dept in selected_text(page, "#department_select")
+    assert loc in selected_text(page, "#location_id_location_select")
+
+    copy = new_username("banSao")
+    track["users"].append(copy)
+    type_in(page, "#first_name", "BanSao")
+    type_in(page, "#username", copy)
+    save(page)
+    expect(ok_alert(page)).to_contain_text(MSG_USER_CREATED)
+    expect(find_in_list(page, USER_URL, copy).first).to_contain_text(dept)
+
+
+def test_user_21_edit_many_times(page: Page, track):
+    """[User-21] Sua lien tiep: Title + Phone -> Department + Location -> First Name;
+    tai lai trang kiem tra du lieu cuoi cung."""
+    loc = unique_name("VPNhaTrang")
+    dept = unique_name("PhongVanHanh")
+    create_location_ok(page, track, loc)
+    create_department_ok(page, track, dept)
+    username = new_username("suanv")
+    create_user_ok(page, track, "TenCu", username, jobtitle="Junior QA")
+
+    open_edit(page, USER_URL, username)
+    type_in(page, "#jobtitle", "Senior QA")
+    type_in(page, "#phone", "0909123456")
+    save(page)
+    expect(ok_alert(page)).to_contain_text(MSG_USER_UPDATED)
+
+    open_edit(page, USER_URL, username)
+    pick(page, "#department_select", dept)
+    pick(page, "#location_id_location_select", loc)
+    save(page)
+    expect(ok_alert(page)).to_contain_text(MSG_USER_UPDATED)
+    expect(find_in_list(page, USER_URL, username).first).to_contain_text(dept)
+
+    open_edit(page, USER_URL, username)
+    type_in(page, "#first_name", "TenMoi")
+    save(page)
+    expect(ok_alert(page)).to_contain_text(MSG_USER_UPDATED)
+
+    open_edit(page, USER_URL, username)
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    expect(page.locator("#first_name")).to_have_value("TenMoi")
+    expect(page.locator("#jobtitle")).to_have_value("Senior QA")
+    expect(page.locator("#phone")).to_have_value("0909123456")
+    assert dept in selected_text(page, "#department_select")
+    assert loc in selected_text(page, "#location_id_location_select")
+
+
+def test_user_22_cancel_edit(page: Page, track):
+    """[User-22] Doi Title, Phone roi bam Cancel: khong luu."""
+    username = new_username("huysua")
+    create_user_ok(page, track, "HuySua", username, jobtitle="Tester", phone="0901000200")
+
+    open_edit(page, USER_URL, username)
+    type_in(page, "#jobtitle", "Manager")
+    type_in(page, "#phone", "0999999999")
+    page.get_by_role("link", name="Cancel").click()
+    page.wait_for_url(re.compile(r"/users"))
+
+    open_edit(page, USER_URL, username)
+    expect(page.locator("#jobtitle")).to_have_value("Tester")
+    expect(page.locator("#phone")).to_have_value("0901000200")
+
+
+def test_user_23_delete_unused_user(page: Page, track):
+    """[User-23] Xoa user chua duoc cap phat gi.
+    Demo khoa chuc nang xoa user (nut Delete disabled cho moi user, Bulk delete bao
+    'This feature has been disabled for the demo installation') -> BLOCKED."""
+    username = new_username("xoanv")
+    create_user_ok(page, track, "XoaNV", username)
+    row = find_in_list(page, USER_URL, username).first
+    if delete_button_disabled(row):
+        pytest.skip("BLOCKED: demo khoa chuc nang xoa nguoi dung")
+    row.get_by_role("link", name="Delete", exact=True).click()
+    page.get_by_role("button", name="Yes").click()
+    expect(ok_alert(page)).to_be_visible()
+    find_in_list(page, USER_URL, username)
+    expect(no_records(page)).to_be_visible()
+
+
+def test_user_24_cannot_delete_current_admin(page: Page):
+    """[User-24] Tai khoan dang dang nhap (admin): nut Delete bi khoa, khong tu xoa duoc."""
+    rows = find_in_list(page, USER_URL, "admin")
+    row = rows.filter(has=page.locator("a", has_text=re.compile(r"^\s*admin\s*$"))).first
+    expect(row).to_be_visible()
+    assert delete_button_disabled(row), "Admin dang dang nhap van xoa duoc chinh minh"
+
+
+def test_user_25_search_by_username_email_title(page: Page, track):
+    """[User-25] Tim kiem user theo username, email va chuc danh."""
+    username = new_username("timnv")
+    title = f"Chuyen vien {time.time_ns() // 1_000_000}"
+    create_user_ok(page, track, "TimKiem", username, email=f"{username}@example.com", jobtitle=title)
+
+    expect(find_in_list(page, USER_URL, username)).to_have_count(1)
+    expect(search_current(page, f"{username}@example.com")).to_have_count(1)
+    rows = search_current(page, title)
     expect(rows).to_have_count(1)
-    rows.first.locator("a[href*='/edit']").first.click()
-    expect(page.locator("input[name='jobtitle']")).to_have_value("Software QA Tester")
-    expect(page.locator("input[name='employee_num']")).to_have_value("G17-21130420")
+    expect(rows.first).to_contain_text(username)
 
 
-def test_user_15_cancel_create(page: Page):
-    """[User-15] Huy thao tac tao moi bang nut [Cancel]."""
-    page.goto(f"{USERS_URL}/create")
-    fill_user_form(page, first_name="CancelMe", username="G17_Cancel_User")
-    page.locator("form a:has-text('Cancel'), form a.btn-link").first.click()
-    page.wait_for_url(re.compile(r"/users$"), timeout=15000)
-    expect(page).to_have_url(re.compile(r"/users"))
-
-
-def test_user_16_avatar_field(page: Page):
-    """[User-16] Truong upload Avatar."""
-    page.goto(f"{USERS_URL}/create")
-    avatar = page.locator("input[type='file'][name*='avatar'], input[type='file']")
-    expect(avatar.first).to_be_attached()
-
-
-def test_user_17_iterative_edits(page: Page, user_created):
-    """[User-17] Quy trinh sua doi lien hoan (Iterative Edits): Sua thong tin ca nhan lan 1 -> Luu -> Sua lan 2 -> Luu -> Verify."""
-    un = unique_name("iteru")
-    user_created.append(un)
-    page.goto(f"{USERS_URL}/create")
-    fill_user_form(page, first_name="TenBanDau", username=un, password="Password123!", confirm="Password123!", jobtitle="Junior QA")
-    save_form(page)
-    page.wait_for_url(USERS_URL)
-
-    # Lan sua 1: Thang chuc va doi so dien thoai
-    rows = find_in_table(page, un, USERS_URL)
-    rows.first.locator("a[href*='/edit']").first.click()
-    page.locator("input[name='jobtitle']").fill("Senior QA Lead")
-    page.locator("input[name='phone']").fill("0909123456")
-    save_form(page)
-    page.wait_for_url(USERS_URL)
-    expect(success_alert(page)).to_contain_text(MSG_USER_UPDATED)
-
-    # Lan sua 2: Doi First Name
-    rows2 = find_in_table(page, un, USERS_URL)
-    rows2.first.locator("a[href*='/edit']").first.click()
-    page.locator("input[name='first_name']").fill("TenDaSuaLan2")
-    save_form(page)
-    page.wait_for_url(USERS_URL)
-    expect(success_alert(page)).to_contain_text(MSG_USER_UPDATED)
-
-    # Verify toan ven
-    rows3 = find_in_table(page, un, USERS_URL)
-    rows3.first.locator("a[href*='/edit']").first.click()
-    expect(page.locator("input[name='jobtitle']")).to_have_value("Senior QA Lead")
-    expect(page.locator("input[name='first_name']")).to_have_value("TenDaSuaLan2")
-
-
-def test_user_18_password_mismatch(page: Page):
-    """[User-18] Validation mat khau xac nhan khong khop."""
-    page.goto(f"{USERS_URL}/create")
-    un = unique_name("pwfail")
-    fill_user_form(page, first_name="Mismatch", username=un, password="Password123!", confirm="WrongPassword456!")
-    save_form(page)
-    expect(error_alert(page).or_(page.locator(".has-error, .help-block"))).to_be_visible()
-
-
-def test_user_19_cancel_edit(page: Page, user_created):
-    """[User-19] Huy bo sua User bang nut [Cancel]."""
-    un = unique_name("huye")
-    user_created.append(un)
-    page.goto(f"{USERS_URL}/create")
-    fill_user_form(page, first_name="HuySua", username=un, password="Password123!", confirm="Password123!")
-    save_form(page)
-    page.wait_for_url(USERS_URL)
-
-    rows = find_in_table(page, un, USERS_URL)
-    edit_btn = rows.first.locator("a[href*='/edit']").first
-    expect(edit_btn).to_be_visible()
-    edit_btn.click()
-    page.locator("form a:has-text('Cancel'), form a.btn-link").first.click()
-    page.wait_for_url(re.compile(r"/users$"), timeout=15000)
-    expect(page).to_have_url(re.compile(r"/users"))
-
-
-def test_user_20_delete_unused(page: Page):
-    """[User-20] Xoa User chua duoc gan tai san."""
-    un = unique_name("delu")
-    page.goto(f"{USERS_URL}/create")
-    fill_user_form(page, first_name="Delete", username=un, password="Password123!", confirm="Password123!")
-    save_form(page)
-    page.wait_for_url(USERS_URL)
-
-    rows = find_in_table(page, un, USERS_URL)
-    del_btn = rows.first.locator("button.delete-asset, a.delete-asset, a[data-toggle='modal'][href*='delete'], button[data-toggle='modal']").first
-    expect(del_btn).to_be_visible()
-    del_btn.click()
-    confirm_btn = page.locator("#dataConfirmModal #dataConfirmOK, button#dataConfirmOK, button:has-text('Yes'), .modal-dialog button[type='submit']").first
-    expect(confirm_btn).to_be_visible()
-    confirm_btn.click()
-    expect(success_alert(page)).to_be_visible()
-
-    find_in_table(page, un, USERS_URL)
+def test_user_26_search_no_result(page: Page):
+    """[User-26] Tim username khong ton tai."""
+    find_in_list(page, USER_URL, f"khongtontai_{time.time_ns()}")
     expect(no_records(page)).to_contain_text(MSG_NO_RECORDS)
 
 
-def test_user_21_cancel_delete(page: Page, user_created):
-    """[User-21] Huy thao tac xoa User tai popup xac nhan."""
-    un = unique_name("canceld")
-    user_created.append(un)
-    page.goto(f"{USERS_URL}/create")
-    fill_user_form(page, first_name="HuyXoa", username=un, password="Password123!", confirm="Password123!")
-    save_form(page)
-    page.wait_for_url(USERS_URL)
+def test_user_27_permission_saved(page: Page, track):
+    """[User-27] Tab Permissions: dat Users = Allow, Locations = Deny; luu va mo lai van dung."""
+    username = new_username("phanquyen")
+    open_page(page, f"{USER_URL}/create")
+    track["users"].append(username)
+    type_in(page, "#first_name", "PhanQuyen")
+    type_in(page, "#username", username)
+    page.get_by_role("link", name="Permissions").click()
+    # O radio that bi an, nguoi dung bam vao icon (label) cua tung quyen
+    page.locator("label[for='usersview_allow']").click()
+    page.locator("label[for='locationsview_deny']").click()
+    save(page)
+    expect(ok_alert(page)).to_contain_text(MSG_USER_CREATED)
 
-    rows = find_in_table(page, un, USERS_URL)
-    del_btn = rows.first.locator("button.delete-asset, a.delete-asset, a[data-toggle='modal'][href*='delete'], button[data-toggle='modal']").first
-    expect(del_btn).to_be_visible()
-    del_btn.click()
-    close_btn = page.locator("#dataConfirmModal button[data-dismiss='modal'], .modal-footer button:has-text('Cancel')").first
-    expect(close_btn).to_be_visible()
-    close_btn.click()
-    rows_after = find_in_table(page, un, USERS_URL)
-    expect(rows_after).to_have_count(1)
-
-
-def test_user_22_cannot_delete_self(page: Page):
-    """[User-22] Kiem tra khong the xoa tai khoan admin dang dang nhap."""
-    rows = find_in_table(page, "admin", USERS_URL)
-    expect(rows.first).to_be_visible()
-    del_btn = rows.first.locator("button.delete-asset[disabled], button.delete-asset.disabled, a.delete-asset.disabled")
-    has_protection = del_btn.count() > 0 or rows.first.locator("button.delete-asset").count() == 0
-    assert has_protection, "Tai khoan admin dang dang nhap phai duoc bao ve khong the xoa"
+    open_edit(page, USER_URL, username)
+    page.get_by_role("link", name="Permissions").click()
+    expect(page.locator("#usersview_allow")).to_be_checked()
+    expect(page.locator("#locationsview_deny")).to_be_checked()
+    expect(page.locator("#departmentsview_inherit")).to_be_checked()
 
 
-def test_user_23_search_exact_username(page: Page, user_created):
-    """[User-23] Tim kiem dung tu khoa chinh xac."""
-    un = unique_name("findu")
-    user_created.append(un)
-    page.goto(f"{USERS_URL}/create")
-    fill_user_form(page, first_name="Find", username=un, password="Password123!", confirm="Password123!")
-    save_form(page)
-    page.wait_for_url(USERS_URL)
+def test_user_28_no_permission_user_forbidden(page: Page, browser: Browser, track):
+    """[User-28] User khong co quyen: vao Users, Locations, Departments va form tao moi deu 403."""
+    username = new_username("khongquyen")
+    create_user_ok(page, track, "KhongQuyen", username, password=PASSWORD)
 
-    rows = find_in_table(page, un, USERS_URL)
-    expect(rows).to_have_count(1)
-
-
-def test_user_24_search_no_match(page: Page):
-    """[User-24] Tim kiem tu khoa khong ton tai."""
-    fake_un = f"KhongTonTai_User_{unique_name('None')}"
-    find_in_table(page, fake_un, USERS_URL)
-    expect(no_records(page)).to_contain_text(MSG_NO_RECORDS)
+    other = login_as(browser, username, PASSWORD)
+    try:
+        for url in (USER_URL, LOC_URL, DEPT_URL, f"{USER_URL}/create", f"{LOC_URL}/create"):
+            other.goto(url)
+            expect(other.locator("body")).to_contain_text(MSG_FORBIDDEN)
+    finally:
+        other.context.close()
 
 
-def test_user_25_pagination(page: Page):
-    """[User-25] Phan trang va so luong ban ghi (kiem tra chuyen sang trang 2)."""
-    page.goto(USERS_URL)
-    expect(page.locator(".fixed-table-loading.open")).to_have_count(0)
-    expect(page.locator(".fixed-table-pagination").first).to_be_visible()
-    next_btn = page.locator(".page-next a, li.page-next a").first
-    if next_btn.is_visible() and page.locator("li.page-next.disabled").count() == 0:
-        next_btn.click()
-        expect(page.locator(".fixed-table-loading.open")).to_have_count(0)
-        expect(page.locator("li.page-number.active, li.page-item.active").first).to_contain_text("2")
+def test_user_29_view_permission_only(page: Page, browser: Browser, track):
+    """[User-29] User chi duoc Users > View: xem danh sach Users duoc, tao moi user va
+    xem Locations bi 403."""
+    username = new_username("chixem")
+    track["users"].append(username)
+    open_page(page, f"{USER_URL}/create")
+    type_in(page, "#first_name", "ChiXem")
+    type_in(page, "#username", username)
+    page.locator("#activated").check()
+    type_in(page, "#password", PASSWORD)
+    type_in(page, "#password_confirm", PASSWORD)
+    page.get_by_role("link", name="Permissions").click()
+    page.locator("label[for='usersview_allow']").click()
+    save(page)
+    expect(ok_alert(page)).to_contain_text(MSG_USER_CREATED)
+
+    other = login_as(browser, username, PASSWORD)
+    try:
+        other.goto(USER_URL)
+        expect(other.locator("body")).not_to_contain_text(MSG_FORBIDDEN)
+        expect(other.locator(".bootstrap-table").first).to_be_visible()
+        other.goto(f"{USER_URL}/create")
+        expect(other.locator("body")).to_contain_text(MSG_FORBIDDEN)
+        other.goto(LOC_URL)
+        expect(other.locator("body")).to_contain_text(MSG_FORBIDDEN)
+    finally:
+        other.context.close()
 
 
-def test_user_26_login_toggle(page: Page):
-    """[User-26] Tuy chon [This user can login]."""
-    page.goto(f"{USERS_URL}/create")
-    checkbox = page.locator("input[type='checkbox'][name='activated']")
-    if checkbox.count() > 0:
-        expect(checkbox.first).to_be_attached()
+def test_user_30_detail_page_links(page: Page, track):
+    """[User-30] Trang chi tiet user hien dung Department, Location; bam vao Department
+    mo trang phong ban co user do trong danh sach."""
+    loc = unique_name("VPVungTau")
+    dept = unique_name("PhongKho")
+    create_location_ok(page, track, loc)
+    create_department_ok(page, track, dept)
+    username = new_username("chitiet")
+    create_user_ok(page, track, "ChiTiet", username, department=dept, location=loc)
 
+    row = find_in_list(page, USER_URL, username).first
+    row.get_by_role("link", name=re.compile("ChiTiet")).first.click()
+    page.wait_for_url(re.compile(r"/users/\d+$"))
+    page.wait_for_load_state("networkidle")
+    expect(page.locator("body")).to_contain_text(dept)
+    expect(page.locator("body")).to_contain_text(loc)
 
-def test_user_27_select_department(page: Page, user_created):
-    """[User-27] Tich hop lien module: Chon Phong ban (Department) cho User khi tao moi."""
-    un = unique_name("deptu")
-    user_created.append(un)
-    page.goto(f"{USERS_URL}/create")
-    fill_user_form(page, first_name="DeptUser", username=un, password="Password123!", confirm="Password123!")
-    save_form(page)
-    page.wait_for_url(USERS_URL)
-    expect(success_alert(page)).to_be_visible()
-
-
-def test_user_28_select_location(page: Page, user_created):
-    """[User-28] Tich hop lien module: Chon Dia diem lam viec (Location) cho User khi tao moi."""
-    un = unique_name("locu")
-    user_created.append(un)
-    page.goto(f"{USERS_URL}/create")
-    fill_user_form(page, first_name="LocUser", username=un, password="Password123!", confirm="Password123!")
-    save_form(page)
-    page.wait_for_url(USERS_URL)
-    expect(success_alert(page)).to_be_visible()
-
-
-def test_user_29_custom_permissions(page: Page):
-    """[User-29] Thiet lap phan quyen rieng biet tai tab Permissions."""
-    page.goto(f"{USERS_URL}/create")
-    perm_tab = page.locator("a[href*='permission'], a:has-text('Permissions')").first
-    if perm_tab.is_visible():
-        perm_tab.click()
-        expect(page.locator("input[type='radio'], input[type='checkbox']").first).to_be_visible()
-
-
-def test_user_30_export_button(page: Page):
-    """[User-30] Kiem tra nut xuat du lieu (Export Users)."""
-    page.goto(USERS_URL)
-    export_btn = page.locator("button[name='export'], a[href*='export'], .export button").first
-    if export_btn.is_visible():
-        expect(export_btn).to_be_visible()
+    page.get_by_role("link", name=dept).first.click()
+    page.wait_for_url(re.compile(r"/departments/\d+"))
+    page.wait_for_load_state("networkidle")
+    expect(page.get_by_role("row").filter(has_text=username)).to_have_count(1)
