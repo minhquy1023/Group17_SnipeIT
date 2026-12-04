@@ -1,6 +1,6 @@
 # Automation Testing Project - Group 17
 
-Project automation test hệ thống **Snipe-IT** (https://demo.snipeitapp.com, phiên bản v8.8.3) của Nhóm 17, môn Kiểm thử phần mềm – Trường ĐH Nông Lâm TP.HCM. Project tích hợp script của 5 thành viên thành một Test Suite chạy được bằng một lệnh.
+Project automation test hệ thống **Snipe-IT** (https://demo.snipeitapp.com, phiên bản v8.8.4-pre) của Nhóm 17, môn Kiểm thử phần mềm – Trường ĐH Nông Lâm TP.HCM. Project tích hợp script của 5 thành viên thành một Test Suite chạy được bằng một lệnh.
 
 Công cụ: Python 3.12 + pytest + Playwright (trình duyệt Chromium).
 
@@ -13,16 +13,18 @@ Automation Testing Project - Group 17/
 ├── pytest.ini           cấu hình pytest (thư mục test, đường dẫn import)
 ├── conftest.py          fixture dùng chung: đăng nhập trước mỗi test, thời gian chờ
 ├── helpers.py           cấu hình môi trường (BASE_URL, tài khoản) và hàm dùng chung
-└── tests/               mỗi thành viên một file test_MaSV_HoTen.py
+└── test-scripts/        mỗi thành viên một thư mục MaSV_HoTen_TestScripts
 ```
 
-| File test | Thành viên | Chức năng |
+| Thư mục trong `test-scripts/` | Thành viên | Chức năng |
 |---|---|---|
-| `test_23130303_NguyenHuuThanh.py` | Nguyễn Hữu Thanh | Asset, Checkout, Model |
-| (chưa tích hợp) | Phạm Hữu Đạt | License, Kit, Field |
-| `test_23130138_TaVanHuy.py` | Tạ Văn Huy | Accessory, Consumable, Component |
-| `test_21130420_BuiTrongLinh.py` | Bùi Trọng Linh | User, Department, Location |
-| `test_21130507_TrinhMinhQuy.py` | Trịnh Minh Quý | Category, Manufacturer, Supplier |
+| `21130507_TrinhMinhQuy_TestScripts` | Trịnh Minh Quý | Category, Manufacturer, Supplier |
+| `23130056_PhamHuuDat_TestScripts` | Phạm Hữu Đạt | License, Kit, Field |
+| `23130303_NguyenHuuThanh_TestScripts` | Nguyễn Hữu Thanh | Asset, Checkout, Model |
+| `23130138_TaVanHuy_TestScripts` | Tạ Văn Huy | Accessory, Consumable, Component |
+| `21130420_BuiTrongLinh_TestScripts` | Bùi Trọng Linh | User, Department, Location |
+
+Trong thời gian chuyển đổi, `pytest.ini` tìm test ở cả `test-scripts/` và `tests/` (thư mục cũ); khi mọi thành viên đã chuyển file, thư mục `tests/` được xóa.
 
 ## Cài đặt (làm một lần)
 
@@ -52,7 +54,7 @@ python -m pytest -v
 python -m pytest -v --html=TestReport_Group17.html --self-contained-html --junitxml=TestReport_Group17.xml --screenshot only-on-failure --tracing retain-on-failure
 
 # Riêng phần của một thành viên
-python -m pytest tests/test_21130507_TrinhMinhQuy.py -v
+python -m pytest test-scripts/21130507_TrinhMinhQuy_TestScripts -v
 
 # Riêng một chức năng hoặc một test case
 python -m pytest -k manufacturer -v
@@ -69,10 +71,10 @@ Mở trace của test hỏng: `python -m playwright show-trace test-results/<tê
 
 ## Quy ước
 
-- Tên hàm test gắn với mã test case trong file Excel: `test_category_03_...` là [Category-3].
+- Tên hàm test gắn với mã test case trong Google Sheets Test Cases: `test_category_03_...` là `21130507-CAT-03`.
 - Dữ liệu test có tiền tố `G17_` và mốc thời gian; mỗi test tự tạo và tự xóa dữ liệu, nên các test chạy độc lập, theo thứ tự bất kỳ.
 - Test case giao diện ([...-1], [...-2]) kiểm tra bằng mắt, thực hiện thủ công, không có trong script.
-- Test Failed do hệ thống khác Expected Output được giữ nguyên và ghi mã lỗi `#G17-BUG-xx` trong file Excel.
+- Test Failed do hệ thống khác Expected Result được giữ nguyên (không sửa kỳ vọng để test Passed) và ghi mã Defect trong Google Sheets `Group17_Defects`.
 
 ## Lưu ý về môi trường demo
 
