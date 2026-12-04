@@ -1,7 +1,7 @@
 """
-ASM8 - Automation test 3 chuc nang: Assets, Checkout/Checkin, Asset Models - Snipe-IT
+ASM10 - Automation test 3 chuc nang: Assets, Checkout/Checkin, Asset Models - Snipe-IT
 Nhom 17 - 23130303 - Nguyen Huu Thanh - Nhom chuc nang A (Tai san)
-Website: https://demo.snipeitapp.com (Snipe-IT v8.8.3)
+Website: https://demo.snipeitapp.com (Snipe-IT v8.8.3, kiem tra lai tren v8.8.6)
 Cong cu: Python 3.12 + pytest + Playwright
 
 Ban tich hop vao "Automation Testing Project - Group 17" tu script ASM7
@@ -11,11 +11,11 @@ Ban tich hop vao "Automation Testing Project - Group 17" tu script ASM7
 - Noi dung cac test case giu nguyen
 
 Cach chay (dung trong thu muc project, Terminal phai hien (.venv)):
-    python -m pytest tests/test_23130303_NguyenHuuThanh.py -v
+    python -m pytest test-scripts/23130303_NguyenHuuThanh_TestScripts -v
 Chay rieng 1 chuc nang:
-    python -m pytest tests/test_23130303_NguyenHuuThanh.py -k asset -v
+    python -m pytest test-scripts/23130303_NguyenHuuThanh_TestScripts/test_23130303_NguyenHuuThanh.py -k asset -v
 Chay rieng 1 test case, vi du [Asset-8]:
-    python -m pytest tests/test_23130303_NguyenHuuThanh.py -k asset_08 --headed -v
+    python -m pytest test-scripts/23130303_NguyenHuuThanh_TestScripts/test_23130303_NguyenHuuThanh.py -k asset_08 --headed -v
 
 Moi ham test ung voi 1 test case trong file Group17_23130303_NguyenHuuThanh.xlsx
 (test_asset_08_... = [Asset-8], test_checkout_03_... = [Checkout-3],
@@ -30,6 +30,7 @@ script khong bao gio assert tong so ban ghi toan he thong, chi tim theo tien to 
 import base64
 import re
 import time
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -63,6 +64,7 @@ MSG_MODEL_UNIQUE = "The name must be unique across models and model number."
 MSG_REQUIRED_HTML = "Please fill out this field"
 MSG_SELECT_HTML = "Please select an item in the list"
 MSG_NO_RECORDS = "No matching records found"
+ADMIN_DISPLAY_NAME = re.compile(r"User Admin|Admin User", re.I)
 
 # Tep test tao ngay trong code (khong can file di kem, giu dung quy dinh 1 file script)
 PNG_1PX = base64.b64decode(
@@ -212,14 +214,12 @@ def pick_select2(page: Page, select_name: str, text: str | None = None) -> None:
 
 
 def money_value(raw: str) -> float:
-    """Chuyen chuoi tien te hien thi tren form (VD 1.999,99 hoac 1999.99) ve float."""
+    """Chuyen chuoi tien te hien thi tren form (VD 1.999,99 hoac 1,999.99) ve float."""
     cleaned = re.sub(r"[^\d.,-]", "", raw)
     if "," in cleaned and "." in cleaned:
-        # dinh dang VN: 1.999,99
-        cleaned = cleaned.replace(".", "").replace(",", ".")
-    elif "," in cleaned:
-        cleaned = cleaned.replace(",", ".")
-    return float(cleaned)
+        grouping = "." if cleaned.rfind(",") > cleaned.rfind(".") else ","
+        cleaned = cleaned.replace(grouping, "")
+    return float(cleaned.replace(",", "."))
 
 
 def expand_optional_sections(page: Page) -> None:
@@ -233,6 +233,8 @@ def expand_optional_sections(page: Page) -> None:
 
 
 def save(page: Page) -> None:
+    # Request nen dang chay co the tieu thu mat flash alert sau khi luu form.
+    page.wait_for_load_state("networkidle")
     page.locator("#submit_button").click()
 
 
@@ -286,16 +288,39 @@ def create_asset(page: Page, created_assets: list, tag: str, model: str, **field
     return re.search(r"/hardware/(\d+)", href).group(1)
 
 
+def find_test_row(page: Page, resource: str, identifier: str):
+    """Tim dong theo dinh danh chinh xac, cho API bang tra ket qua xong."""
+    query = urlencode({"search": identifier})
+
+    def is_search(response):
+        url = urlsplit(response.url)
+        return (
+            url.path == f"/api/v1/{resource}"
+            and parse_qs(url.query).get("search") == [identifier]
+            and response.ok
+        )
+
+    with page.expect_response(is_search):
+        goto(page, f"/{resource}?{query}")
+    expect(page.locator(".fixed-table-loading").first).to_be_hidden()
+    link = page.get_by_role("link", name=identifier, exact=True)
+    return page.get_by_role("row").filter(has=link).first
+
+
 def delete_asset_by_tag(page: Page, tag: str) -> None:
-    """Tim tai san theo Asset Tag roi xoa (toi da 3 lan, phong khi con ban sao)."""
+    """Tim tai san theo Asset Tag roi xoa (toi da 3 lan, checkin truoc neu dang cap phat)."""
     for _ in range(3):
-        goto(page, f"/hardware?search={tag}")
-        row = page.locator("table tbody tr", has_text=tag).first
+        row = find_test_row(page, "hardware", tag)
         if row.count() == 0:
             return
+        if row.get_by_role("link", name="Checkin", exact=True).count():
+            row.get_by_role("link", name="Checkin", exact=True).click()
+            save(page)
+            page.wait_for_url(re.compile(r"/hardware"))
+            continue
         row.locator(".delete-asset").first.click()
         page.locator("#dataConfirmModal").get_by_role("button", name="Yes").click()
-        page.wait_for_timeout(500)
+        page.wait_for_url(re.compile(r"/hardware"))
 
 
 def delete_model_from_list(page: Page, name: str) -> None:
@@ -312,13 +337,12 @@ def delete_model_from_list(page: Page, name: str) -> None:
 def delete_model_by_name(page: Page, name: str) -> None:
     """Tim Asset Model theo ten roi xoa (model con tai san se khong xoa duoc)."""
     for _ in range(3):
-        goto(page, f"/models?search={name}")
-        row = page.locator("table tbody tr", has_text=name).first
+        row = find_test_row(page, "models", name)
         if row.count() == 0:
             return
         row.locator(".delete-asset").first.click()
         page.locator("#dataConfirmModal").get_by_role("button", name="Yes").click()
-        page.wait_for_timeout(500)
+        page.wait_for_url(re.compile(r"/models"))
 
 def pick_checkout_type(page: Page, value: str) -> None:
     """Chon 'Checkout to' = user | asset | location.
@@ -397,7 +421,7 @@ def test_asset_08_duplicate_asset_tag(page: Page, created_models, created_assets
     save(page)
 
     expect(error_alert(page)).to_contain_text(MSG_FORM_ERROR)
-    assert any(MSG_TAG_UNIQUE in text for text in field_errors(page)), field_errors(page)
+    assert any(MSG_TAG_UNIQUE.casefold() in text.casefold() for text in field_errors(page)), field_errors(page)
     assert page.url.endswith("/hardware/create"), "Khong duoc tao ban ghi trung Asset Tag"
     goto(page, f"/hardware?search={tag}")
     expect(page.locator("table tbody tr", has_text=tag)).to_have_count(1)
@@ -415,7 +439,7 @@ def test_asset_09_asset_tag_boundary_191_192(page: Page, created_models, created
     expect(page.locator("table tbody tr", has_text=tag191)).to_have_count(1)
 
     tag192 = long_text(191) + "B"
-    created_assets.append(tag192)
+    created_assets.extend((tag192, tag192[:191]))
     goto(page, "/hardware/create")
     fill_asset_form(page, tag192, model)
     save(page)
@@ -676,7 +700,7 @@ def test_asset_23_edit_duplicate_tag(page: Page, created_models, created_assets)
     page.locator('input[name="asset_tags[1]"]').fill(first)
     save(page)
     expect(error_alert(page)).to_contain_text(MSG_FORM_ERROR)
-    assert any(MSG_TAG_UNIQUE in text for text in field_errors(page)), field_errors(page)
+    assert any(MSG_TAG_UNIQUE.casefold() in text.casefold() for text in field_errors(page)), field_errors(page)
 
     goto(page, f"/hardware?search={second}")
     expect(page.locator("table tbody tr", has_text=second)).to_have_count(1)
@@ -730,6 +754,7 @@ def test_asset_26_delete_unused(page: Page, created_models, created_assets):
     modal = page.locator("#dataConfirmModal")
     expect(modal).to_be_visible()
     expect(modal).to_contain_text(tag)
+    page.wait_for_load_state("networkidle")
     modal.get_by_role("button", name="Yes").click()
     assert_success(page, MSG_ASSET_DELETED)
 
@@ -750,11 +775,8 @@ def test_asset_27_delete_deployed(page: Page, created_models, created_assets):
     page.locator(".delete-asset").first.click()
     page.locator("#dataConfirmModal").get_by_role("button", name="Yes").click()
 
-    goto(page, f"/hardware?search={tag}")
-    rows = page.locator("table tbody tr", has_text=tag)
-    # Cho bang ket qua tai xong (co dong hoac 'No matching records found') roi moi dem
-    expect(rows.or_(no_records(page)).first).to_be_visible()
-    assert rows.count(), (
+    row = find_test_row(page, "hardware", tag)
+    assert row.count(), (
         "BUG #G17-BUG-01: xoa duoc tai san dang cap phat, khong canh bao nhu ky vong"
     )
 
@@ -831,7 +853,7 @@ def test_checkout_01_checkout_to_user(page: Page, created_models, created_assets
     checkout_asset(page, asset_id, "admin")
     goto(page, f"/hardware/{asset_id}")
     body = page.locator("body").inner_text()
-    assert "User Admin" in body and "Deployed" in body
+    assert ADMIN_DISPLAY_NAME.search(body) and "Deployed" in body
 
 
 def test_checkout_02_checkout_without_user(page: Page, created_models, created_assets):
@@ -929,9 +951,12 @@ def test_checkout_07_history_after_checkout(page: Page, created_models, created_
     checkout_asset(page, asset_id)
 
     goto(page, f"/hardware/{asset_id}")
+    page.locator('a[href="#history"]').click()
     history = page.locator("#assetHistoryListingTable")
-    expect(history.locator("tbody")).to_contain_text(re.compile("checkout", re.I))
-    expect(history.locator("tbody")).to_contain_text("User Admin")
+    target_index = history.locator('th[data-field="target"]').first.evaluate("cell => cell.cellIndex")
+    action = page.get_by_text(re.compile(r"^checkout$", re.I))
+    checkout_row = history.locator("tbody tr").filter(has=action)
+    expect(checkout_row.locator("td").nth(target_index)).to_contain_text(ADMIN_DISPLAY_NAME)
 
 
 def test_checkout_08_checkout_from_list(page: Page, created_models, created_assets):
@@ -949,8 +974,8 @@ def test_checkout_08_checkout_from_list(page: Page, created_models, created_asse
     pick_select2(page, "assigned_user", "admin")
     save(page)
     assert_success(page, MSG_CHECKOUT_OK)
-    goto(page, f"/hardware?search={tag}")
-    expect(page.locator("table tbody tr", has_text=tag).first).to_contain_text("User Admin")
+    row = find_test_row(page, "hardware", tag)
+    expect(row).to_contain_text(ADMIN_DISPLAY_NAME)
 
 
 def test_checkout_09_checkout_to_asset(page: Page, created_models, created_assets):
@@ -1050,11 +1075,15 @@ def test_model_07_delete_used_by_asset(page: Page, created_models, created_asset
     create_model(page, created_models, name)
     create_asset(page, created_assets, f"G17-Use_{time.time_ns() // 1_000_000}", name)
 
-    delete_model_from_list(page, name)
-    expect(error_alert(page)).to_contain_text(MSG_MODEL_USED)
-
-    goto(page, f"/models?search={name}")
-    expect(page.locator("table tbody tr", has_text=name)).to_have_count(1)
+    row = find_test_row(page, "models", name)
+    delete = row.locator(".delete-asset")
+    expect(delete).to_be_visible()
+    if "disabled" not in (delete.get_attribute("class") or "").split():
+        delete.click()
+        page.locator("#dataConfirmModal").get_by_role("button", name="Yes").click()
+        expect(error_alert(page)).to_contain_text(MSG_MODEL_USED)
+        row = find_test_row(page, "models", name)
+    expect(row).to_have_count(1)
 
 
 def test_model_08_cancel_delete(page: Page, created_models):
