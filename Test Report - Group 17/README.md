@@ -11,7 +11,7 @@ Báo cáo kết quả chạy toàn bộ Test Suite của **Automation Testing Pr
 | Hệ thống được test | Snipe-IT v8.8.3 build 26143, bản demo online dùng chung |
 | Môi trường | Windows 11, Python 3.12.10, pytest 9.1.1, pytest-playwright 0.10.0, Chromium; mạng Wi-Fi |
 | Số test | 272: Trịnh Minh Quý 86, Tạ Văn Huy 74, Bùi Trọng Linh 66, Nguyễn Hữu Thanh 46 |
-| Chưa tích hợp | Phạm Hữu Đạt (script ASM7 có trong `Automation/`, chưa chuyển sang `tests/`) |
+| Chưa tích hợp trong lần chạy ASM8 này | Phạm Hữu Đạt (script ASM7 có trong `Automation/`, chưa chuyển sang `tests/` tại thời điểm chạy) |
 
 Lệnh chạy (trong thư mục `Automation Testing Project - Group 17`):
 
