@@ -59,6 +59,7 @@ python -m pytest test-scripts/21130507_TrinhMinhQuy_TestScripts -v
 # Riêng một chức năng hoặc một test case
 python -m pytest -k manufacturer -v
 python -m pytest -k supplier_03 -v
+python -m pytest -k License_001 -v       # Test của Đạt
 
 # Xem trình duyệt thao tác (chậm lại 0,5 giây mỗi bước)
 python -m pytest -k category_03 --headed --slowmo 500 -v
@@ -72,7 +73,7 @@ Mở trace của test hỏng: `python -m playwright show-trace test-results/<tê
 ## Quy ước
 
 - Tên hàm test gắn với mã test case trong Google Sheets Test Cases: `test_category_03_...` là `21130507-CAT-03`.
-- Dữ liệu test có tiền tố `G17_` và mốc thời gian; mỗi test tự tạo và tự xóa dữ liệu, nên các test chạy độc lập, theo thứ tự bất kỳ.
+- Phần lớn test dùng dữ liệu riêng và tự dọn. 60 test của Đạt dùng tên gắn với `RUN`, chia sẻ một số dữ liệu/trạng thái và phải chạy tuần tự theo danh sách; một số dữ liệu có thể còn lại trên demo. Không chạy song song.
 - Test case giao diện ([...-1], [...-2]) kiểm tra bằng mắt, thực hiện thủ công, không có trong script.
 - Test Failed do hệ thống khác Expected Result được giữ nguyên (không sửa kỳ vọng để test Passed) và ghi mã Defect trong Google Sheets `Group17_Defects`.
 

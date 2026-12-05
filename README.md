@@ -25,7 +25,7 @@ Nhóm kiểm thử website quản lý tài sản CNTT **Snipe-IT** theo quy trì
 | Tài khoản | `admin` / `password` (Super Admin), `testuser` / `password` (người dùng thường) – tài khoản công khai của bản demo |
 | Tài liệu | https://snipe-it.readme.io |
 
-Bản demo được nhiều người dùng chung và **tự reset dữ liệu nhiều lần mỗi ngày**, vì vậy mọi test tự tạo dữ liệu riêng (tiền tố `G17_`) và tự xóa sau khi chạy.
+Bản demo được nhiều người dùng chung và **tự reset dữ liệu nhiều lần mỗi ngày**. Phần lớn test dùng dữ liệu riêng và tự dọn sau khi chạy; 60 test của Đạt giữ dữ liệu theo `RUN` và có các ca phụ thuộc thứ tự trong cùng nhóm, nên không chạy song song. Một số dữ liệu do nhóm Đạt tạo có thể còn trên demo sau khi test.
 
 ## 3. Thành viên
 
