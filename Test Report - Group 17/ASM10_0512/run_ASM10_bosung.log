@@ -1,0 +1,414 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.7.0 -- D:\PlaywrightPractice\.venv\Scripts\python.exe
+metadata: {'Python': '3.12.10', 'Platform': 'Windows-11-10.0.26300-SP0', 'Packages': {'pytest': '9.1.1', 'pluggy': '1.7.0'}, 'Plugins': {'html': '4.2.0', 'metadata': '3.1.1', 'playwright': '0.10.0'}, 'JAVA_HOME': 'C:\\Program Files\\Eclipse Adoptium\\jdk-17.0.19.10-hotspot\\'}
+rootdir: C:\Users\Trinh Minh Quy\OneDrive\Documents\GitHub\Group17_SnipeIT\Automation Testing Project - Group 17
+configfile: pytest.ini
+plugins: html-4.2.0, metadata-3.1.1, playwright-0.10.0
+collecting ... collected 80 items / 63 deselected / 17 selected
+
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_consumable_18_search_existing[chromium] PASSED [  5%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_consumable_19_search_not_found[chromium] PASSED [ 11%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_consumable_20_sort_name[chromium] PASSED [ 17%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_consumable_21_pagination[chromium] PASSED [ 23%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_consumable_22_checkout_valid[chromium] FAILED [ 29%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_consumable_23_checkout_missing[chromium] PASSED [ 35%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_consumable_24_checkout_over_stock[chromium] FAILED [ 41%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_consumable_25_delete[chromium] PASSED [ 47%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_component_03_create_required[chromium] PASSED [ 52%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_component_04_create_optional[chromium] PASSED [ 58%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_component_05_missing_name[chromium] PASSED [ 64%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_component_06_missing_category[chromium] PASSED [ 70%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_component_07_blank_quantity[chromium] PASSED [ 76%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_component_08_negative_quantity[chromium] PASSED [ 82%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_component_09_decimal_quantity[chromium] FAILED [ 88%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_component_10_zero_quantity[chromium] PASSED [ 94%]
+test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_component_11_cancel_create[chromium] PASSED [100%]
+
+================================== FAILURES ===================================
+_________________ test_consumable_22_checkout_valid[chromium] _________________
+
+inventory = <test_23130138_TaVanHuy.Inventory object at 0x000002734499EE40>
+
+    def test_consumable_22_checkout_valid(inventory):
+        """[Consumable-22] Cấp phát 2 đơn vị cho người dùng."""
+>       inventory.checkout_valid()
+
+test-scripts\23130138_TaVanHuy_TestScripts\test_23130138_TaVanHuy.py:924: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+test-scripts\23130138_TaVanHuy_TestScripts\test_23130138_TaVanHuy.py:432: in checkout_valid
+    self.assign(record, target)
+test-scripts\23130138_TaVanHuy_TestScripts\test_23130138_TaVanHuy.py:422: in assign
+    self.select(self.target_field, target['name'], target['id'])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_23130138_TaVanHuy.Inventory object at 0x000002734499EE40>
+name = 'assigned_user', text = 'Admin User', expected_id = '1'
+
+    def select(self, name, text, expected_id=None):
+        select = self.page.locator(f'select[name="{name}"]')
+        select.locator('xpath=following-sibling::span[contains(@class,"select2")]').click()
+        self.page.locator('.select2-container--open input.select2-search__field').fill(text)
+        options = self.page.locator('.select2-results__option[role="option"]')
+        option = options.filter(has_text=re.compile(re.escape(text))).first
+>       expect(option).to_be_visible()
+E       AssertionError: Locator expected to be visible
+E       Actual value: None
+E       Error: element(s) not found 
+E       Call log:
+E         - Expect "to_be_visible" locator(".select2-results__option[role=\"option\"]").filter(has_text=re.compile(r"Admin\ User")).first with timeout 10000ms
+E         - waiting for locator(".select2-results__option[role=\"option\"]").filter(has_text=re.compile(r"Admin\ User")).first
+E       
+E       Aria snapshot:
+E       - link "Skip to main content":
+E         - /url: "#main"
+E       - banner:
+E         - navigation:
+E           - button " Toggle navigation"
+E           - link "Snipe-IT Asset Management Demo logo Snipe-IT Asset Management Demo":
+E             - /url: https://demo.snipeitapp.com
+E             - img "Snipe-IT Asset Management Demo logo"
+E             - text: Snipe-IT Asset Management Demo
+E           - list:
+E             - listitem:
+E               - search:
+E                 - text: Lookup by Asset Tag
+E                 - textbox "Lookup by Asset Tag"
+E                 - button "Search"
+E             - listitem:
+E               - link "Alerts 5":
+E                 - /url: "#"
+E             - listitem:
+E               - link "User Admin":
+E                 - /url: "#"
+E                 - text: User Admin
+E                 - strong
+E             - listitem:
+E               - link "Admin Settings":
+E                 - /url: https://demo.snipeitapp.com/admin
+E       - complementary:
+E         - list:
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com
+E           - listitem:
+E             - link:
+E               - /url: "#"
+E           - listitem:
+E             - link:
+E               - /url: "#"
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/licenses
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/accessories
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/consumables
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/components
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/kits
+E           - listitem:
+E             - link:
+E               - /url: "#"
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/calendar
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/import
+E           - listitem:
+E             - link:
+E               - /url: "#"
+E           - listitem:
+E             - link:
+E               - /url: "#"
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/requests
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/unaccepted-acceptances
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/account/requestable
+E       - main:
+E         - heading "Consumables G17_Huy_Consumable_TC22_Item_1796414645868 Checkout" [level=1]:
+E           - list:
+E             - listitem:
+E               - link:
+E                 - /url: https://demo.snipeitapp.com
+E             - listitem:
+E               - link "Consumables":
+E                 - /url: https://demo.snipeitapp.com/consumables
+E             - listitem:
+E               - link "G17_Huy_Consumable_TC22_Item_1796414645868":
+E                 - /url: https://demo.snipeitapp.com/consumables/32
+E             - listitem: Checkout
+E         - status: "DEMO MODE: Some features are disabled for this installation."
+E         - form:
+E           - heading "G17_Huy_Consumable_TC22_Item_1796414645868" [level=2]
+E           - alert: This consumable is set to mark every checkout as consumed immediately and will show up under the Consumed tab of the consumable.
+E           - text: Consumable Name
+E           - paragraph: G17_Huy_Consumable_TC22_Item_1796414645868
+E           - text: Category
+E           - paragraph:
+E             - link "G17_Huy_Consumable_TC22_Cat_1796414634876":
+E               - /url: https://demo.snipeitapp.com/categories/24
+E           - text: Total
+E           - paragraph: "10"
+E           - text: Remaining
+E           - paragraph: "10"
+E           - text: Select a User
+E           - combobox "Select a User" [expanded]:
+E             - textbox
+E             - listbox [expanded]:
+E               - 'option "User Admin (admin) - #13446"'
+E           - link "Create New":
+E             - /url: https://demo.snipeitapp.com/modals/user
+E           - text: QTY
+E           - spinbutton "QTY": "1"
+E           - text: Notes
+E           - textbox "note"
+E           - link "Cancel":
+E             - /url: https://demo.snipeitapp.com/consumables
+E           - combobox "Go to Consumable":
+E             - textbox
+E           - button "Checkout"
+E       - contentinfo:
+E         - link "Snipe-IT":
+E           - /url: https://snipeitapp.com
+E         - text: is open source software, made with love by Grokability, Inc.
+E         - link "":
+E           - /url: https://bsky.app/profile/snipeitapp.com
+E         - link "":
+E           - /url: https://github.com/grokability/snipe-it/
+E         - link "":
+E           - /url: https://hachyderm.io/@grokability
+E         - link "":
+E           - /url: https://discord.gg/yZFtShAcKk
+E         - text: Version v8.8.6 - build 27220 (master)
+E         - link "User's Manual":
+E           - /url: https://snipe-it.readme.io/docs/overview
+E         - link "Report a bug":
+E           - /url: https://snipeitapp.com/support/
+E       - searchbox: Admin User
+
+test-scripts\23130138_TaVanHuy_TestScripts\test_23130138_TaVanHuy.py:91: AssertionError
+______________ test_consumable_24_checkout_over_stock[chromium] _______________
+
+inventory = <test_23130138_TaVanHuy.Inventory object at 0x000002734470E480>
+
+    def test_consumable_24_checkout_over_stock(inventory):
+        """[Consumable-24] Không cấp phát vượt tồn."""
+>       inventory.checkout_over()
+
+test-scripts\23130138_TaVanHuy_TestScripts\test_23130138_TaVanHuy.py:934: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+test-scripts\23130138_TaVanHuy_TestScripts\test_23130138_TaVanHuy.py:459: in checkout_over
+    self.select(self.target_field, target['name'], target['id'])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_23130138_TaVanHuy.Inventory object at 0x000002734470E480>
+name = 'assigned_user', text = 'Admin User', expected_id = '1'
+
+    def select(self, name, text, expected_id=None):
+        select = self.page.locator(f'select[name="{name}"]')
+        select.locator('xpath=following-sibling::span[contains(@class,"select2")]').click()
+        self.page.locator('.select2-container--open input.select2-search__field').fill(text)
+        options = self.page.locator('.select2-results__option[role="option"]')
+        option = options.filter(has_text=re.compile(re.escape(text))).first
+>       expect(option).to_be_visible()
+E       AssertionError: Locator expected to be visible
+E       Actual value: None
+E       Error: element(s) not found 
+E       Call log:
+E         - Expect "to_be_visible" locator(".select2-results__option[role=\"option\"]").filter(has_text=re.compile(r"Admin\ User")).first with timeout 10000ms
+E         - waiting for locator(".select2-results__option[role=\"option\"]").filter(has_text=re.compile(r"Admin\ User")).first
+E       
+E       Aria snapshot:
+E       - link "Skip to main content":
+E         - /url: "#main"
+E       - banner:
+E         - navigation:
+E           - button " Toggle navigation"
+E           - link "Snipe-IT Asset Management Demo logo Snipe-IT Asset Management Demo":
+E             - /url: https://demo.snipeitapp.com
+E             - img "Snipe-IT Asset Management Demo logo"
+E             - text: Snipe-IT Asset Management Demo
+E           - list:
+E             - listitem:
+E               - search:
+E                 - text: Lookup by Asset Tag
+E                 - textbox "Lookup by Asset Tag"
+E                 - button "Search"
+E             - listitem:
+E               - link "Alerts 5":
+E                 - /url: "#"
+E             - listitem:
+E               - link "User Admin":
+E                 - /url: "#"
+E                 - text: User Admin
+E                 - strong
+E             - listitem:
+E               - link "Admin Settings":
+E                 - /url: https://demo.snipeitapp.com/admin
+E       - complementary:
+E         - list:
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com
+E           - listitem:
+E             - link:
+E               - /url: "#"
+E           - listitem:
+E             - link:
+E               - /url: "#"
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/licenses
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/accessories
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/consumables
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/components
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/kits
+E           - listitem:
+E             - link:
+E               - /url: "#"
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/calendar
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/import
+E           - listitem:
+E             - link:
+E               - /url: "#"
+E           - listitem:
+E             - link:
+E               - /url: "#"
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/requests
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/unaccepted-acceptances
+E           - listitem:
+E             - link:
+E               - /url: https://demo.snipeitapp.com/account/requestable
+E       - main:
+E         - heading "Consumables G17_Huy_Consumable_TC24_Item_1796414726513 Checkout" [level=1]:
+E           - list:
+E             - listitem:
+E               - link:
+E                 - /url: https://demo.snipeitapp.com
+E             - listitem:
+E               - link "Consumables":
+E                 - /url: https://demo.snipeitapp.com/consumables
+E             - listitem:
+E               - link "G17_Huy_Consumable_TC24_Item_1796414726513":
+E                 - /url: https://demo.snipeitapp.com/consumables/34
+E             - listitem: Checkout
+E         - status: "DEMO MODE: Some features are disabled for this installation."
+E         - form:
+E           - heading "G17_Huy_Consumable_TC24_Item_1796414726513" [level=2]
+E           - alert: This consumable is set to mark every checkout as consumed immediately and will show up under the Consumed tab of the consumable.
+E           - text: Consumable Name
+E           - paragraph: G17_Huy_Consumable_TC24_Item_1796414726513
+E           - text: Category
+E           - paragraph:
+E             - link "G17_Huy_Consumable_TC24_Cat_1796414720809":
+E               - /url: https://demo.snipeitapp.com/categories/26
+E           - text: Total
+E           - paragraph: "10"
+E           - text: Remaining
+E           - paragraph: "10"
+E           - text: Select a User
+E           - combobox "Select a User" [expanded]:
+E             - textbox
+E             - listbox [expanded]:
+E               - 'option "User Admin (admin) - #13446"'
+E           - link "Create New":
+E             - /url: https://demo.snipeitapp.com/modals/user
+E           - text: QTY
+E           - spinbutton "QTY": "1"
+E           - text: Notes
+E           - textbox "note"
+E           - link "Cancel":
+E             - /url: https://demo.snipeitapp.com/consumables
+E           - combobox "Go to Consumable":
+E             - textbox
+E           - button "Checkout"
+E       - contentinfo:
+E         - link "Snipe-IT":
+E           - /url: https://snipeitapp.com
+E         - text: is open source software, made with love by Grokability, Inc.
+E         - link "":
+E           - /url: https://bsky.app/profile/snipeitapp.com
+E         - link "":
+E           - /url: https://github.com/grokability/snipe-it/
+E         - link "":
+E           - /url: https://hachyderm.io/@grokability
+E         - link "":
+E           - /url: https://discord.gg/yZFtShAcKk
+E         - text: Version v8.8.6 - build 27220 (master)
+E         - link "User's Manual":
+E           - /url: https://snipe-it.readme.io/docs/overview
+E         - link "Report a bug":
+E           - /url: https://snipeitapp.com/support/
+E       - searchbox: Admin User
+
+test-scripts\23130138_TaVanHuy_TestScripts\test_23130138_TaVanHuy.py:91: AssertionError
+________________ test_component_09_decimal_quantity[chromium] _________________
+
+inventory = <test_23130138_TaVanHuy.Inventory object at 0x0000027344A6D5B0>
+
+    def test_component_09_decimal_quantity(inventory):
+        """[Component-9] Quantity thập phân."""
+>       inventory.invalid_create(qty='1.5', field='qty')
+
+test-scripts\23130138_TaVanHuy_TestScripts\test_23130138_TaVanHuy.py:979: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+test-scripts\23130138_TaVanHuy_TestScripts\test_23130138_TaVanHuy.py:270: in invalid_create
+    self.reject(field)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_23130138_TaVanHuy.Inventory object at 0x0000027344A6D5B0>
+field = 'qty'
+
+    def reject(self, field):
+        before = self.page.url
+        self.save()
+        # Success redirect proves a negative case was accepted; do not convert it to Pass.
+        self.page.wait_for_function('''([url,name]) => location.href!==url ||
+            [...document.querySelectorAll('.has-error,.alert-danger,.error,.invalid-feedback')]
+            .some(e=>e.offsetParent!==null && e.textContent.trim()) ||
+            [...document.getElementsByName(name)].some(e=>e.validity && !e.validity.valid)
+        ''', arg=[before, field])
+        self.shot('02_Validation')
+>       assert self.page.url == before, f'Invalid {field} duoc chap nhan: {self.page.url}'
+E       AssertionError: Invalid qty duoc chap nhan: https://demo.snipeitapp.com/components
+E       assert 'https://demo...om/components' == 'https://demo...onents/create'
+E         
+E         - https://demo.snipeitapp.com/components/create
+E         ?                                       -------
+E         + https://demo.snipeitapp.com/components
+
+test-scripts\23130138_TaVanHuy_TestScripts\test_23130138_TaVanHuy.py:248: AssertionError
+- generated xml file: C:\Users\Trinh Minh Quy\OneDrive\Documents\GitHub\Group17_SnipeIT\Test Report - Group 17\ASM10_0512\TestReport_Group17_ASM10_bosung.xml -
+- Generated html report: file:///C:/Users/Trinh%20Minh%20Quy/OneDrive/Documents/GitHub/Group17_SnipeIT/Test%20Report%20-%20Group%2017/ASM10_0512/TestReport_Group17_ASM10_bosung.html -
+=========================== short test summary info ===========================
+FAILED test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_consumable_22_checkout_valid[chromium]
+FAILED test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_consumable_24_checkout_over_stock[chromium]
+FAILED test-scripts/23130138_TaVanHuy_TestScripts/test_23130138_TaVanHuy.py::test_component_09_decimal_quantity[chromium]
+=========== 3 failed, 14 passed, 63 deselected in 783.23s (0:13:03) ===========
