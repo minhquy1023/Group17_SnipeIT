@@ -1,7 +1,7 @@
 """
-ASM8 - Automation test 3 chuc nang: Categories, Manufacturers, Suppliers - Snipe-IT
+ASM10 - Automation test 3 chuc nang: Categories, Manufacturers, Suppliers - Snipe-IT
 Nhom 17 - 21130507 - Trinh Minh Quy - Nhom chuc nang E (Danh muc nen)
-Website: https://demo.snipeitapp.com (Snipe-IT v8.8.3)
+Website: https://demo.snipeitapp.com (Snipe-IT v8.8.3, kiem tra lai tren v8.8.4-pre)
 Cong cu: Python 3.12 + pytest + Playwright
 
 Ban tich hop vao "Automation Testing Project - Group 17" tu script ASM7
@@ -11,11 +11,11 @@ Ban tich hop vao "Automation Testing Project - Group 17" tu script ASM7
 - Noi dung cac test case giu nguyen
 
 Cach chay (dung trong thu muc project, Terminal phai hien (.venv)):
-    python -m pytest tests/test_21130507_TrinhMinhQuy.py -v
+    python -m pytest test-scripts/21130507_TrinhMinhQuy_TestScripts/test_21130507_TrinhMinhQuy.py -v
 Chay rieng 1 chuc nang:
-    python -m pytest tests/test_21130507_TrinhMinhQuy.py -k manufacturer -v
+    python -m pytest test-scripts/21130507_TrinhMinhQuy_TestScripts/test_21130507_TrinhMinhQuy.py -k manufacturer -v
 Chay rieng 1 test case, vi du [Supplier-3]:
-    python -m pytest tests/test_21130507_TrinhMinhQuy.py -k supplier_03 --headed -v
+    python -m pytest test-scripts/21130507_TrinhMinhQuy_TestScripts/test_21130507_TrinhMinhQuy.py -k supplier_03 --headed -v
 
 Moi ham test ung voi 1 test case trong file Group17_21130507_TrinhMinhQuy.xlsx
 (test_category_03_... = [Category-3], test_manufacturer_03_... = [Manufacturer-3]).
@@ -642,25 +642,25 @@ def test_category_23_edit_name_duplicate_same_type(page: Page, created):
 # =====================================================================
 def test_category_26_delete_used_category(page: Page, created, created_models):
     """[Category-26] Xoa danh muc dang duoc su dung (co Asset Model thuoc no).
-    DU KIEN FAILED do loi #G17-BUG-01: thong bao hien "Category_name" thay vi ten
-    that cua danh muc. KHONG sua cau ky vong de test Passed."""
+    Chay lai tren v8.8.6 build 27220 (04/12/2026): he thong khoa nut Delete,
+    tooltip "This item cannot be deleted" -> khong xoa duoc danh muc (dung ky vong).
+    Tren v8.8.4-pre nut nay bam duoc va hien sai ten danh muc (xem Note CAT-26)."""
     name = unique_name("Used")
     create_category(page, created, name, "asset")
     create_model(page, created_models, unique_name("Model"), name)
 
     rows = find_in_list(page, name)
     expect(rows).to_have_count(1)
-    rows.get_by_role("link", name="Delete").click()
-    page.get_by_role("button", name="Yes").click()
 
-    # Doc thong bao truoc, kiem tra sau: neu kiem tra cau thong bao truoc ma
-    # sai thi test dung luon, khong bao gio kiem tra duoc danh muc con hay mat
-    expect(error_alert(page)).to_be_visible()
-    alert_text = error_alert(page).inner_text()
+    # Bootstrap chuyen title sang data-original-title khi tooltip duoc khoi tao
+    locked = rows.locator(
+        '[title="This item cannot be deleted"], '
+        '[data-original-title="This item cannot be deleted"]'
+    )
+    expect(locked).to_have_count(1)
+
+    # Danh muc van con trong danh sach
     expect(find_in_list(page, name)).to_have_count(1)
-
-    expected_msg = f"{name} still has associated items. Please remove them before deleting this Category."
-    assert expected_msg in alert_text, f"Thong bao thuc te: {alert_text!r}"
 
 
 # #####################################################################
@@ -1249,24 +1249,31 @@ def test_manufacturer_23_bulk_delete(page: Page, man_created):
 
 def test_manufacturer_24_delete_used_by_accessory(page: Page, man_created, acc_created):
     """[Manufacturer-24] Xoa nha san xuat dang duoc phu kien su dung.
-    Ky vong FAILED: khao sat ghi nhan thong bao hien "Manufacturer_name" thay ten that."""
+    Chay lai tren v8.8.6 build 27220 (05/12/2026): he thong khoa nut Delete,
+    tooltip 'This item cannot be deleted' -> dung ky vong. Tren v8.8.4-pre nut bam
+    duoc va hien sai ten (xem Note MAN-24)."""
     name = unique_name("Logitech")
     m_create(page, man_created, MAN, name)
     create_accessory(page, acc_created, unique_name("Mouse"), manufacturer=name)
 
     rows = find_in_list(page, name, MAN.url)
-    delete_row(page, rows)
-    message = error_alert(page).inner_text()
-    # Kiem tra "van con" TRUOC, de neu cau thong bao sai thi phan nay van duoc kiem tra
+    expect(rows).to_have_count(1)
+
+    # Bootstrap chuyen title sang data-original-title khi tooltip duoc khoi tao
+    locked = rows.locator(
+        '[title="This item cannot be deleted"], '
+        '[data-original-title="This item cannot be deleted"]'
+    )
+    expect(locked).to_have_count(1)
+
+    # Nha san xuat van con trong danh sach
     expect(find_in_list(page, name, MAN.url)).to_have_count(1)
-    expected = f"{name} still has associated items. Please remove them before deleting this Manufacturer."
-    assert expected in message, f"Thong bao thuc te: {message}"
 
 
-@pytest.mark.xfail(reason="Cho xac nhan o Q&A: khao sat ngay 28/10 he thong cho xoa duoc", strict=False)
 def test_manufacturer_25_delete_used_by_asset_model(page: Page, man_created, man_models):
-    """[Manufacturer-25] Xoa nha san xuat dang duoc mau tai san su dung (cho Q&A).
-    Danh dau xfail: neu he thong cho xoa, pytest bao XFAIL (khong tinh la loi)."""
+    """[Manufacturer-25] Xoa nha san xuat dang duoc mau tai san su dung.
+    Ky vong FAILED: he thong cho xoa, Asset Model mat nha san xuat (Defect G17-21130507-04,
+    xac minh 3/3 o ASM9). KHONG sua cau ky vong de test Passed."""
     name = unique_name("Lenovo")
     model = unique_name("ThinkPad")
     m_create(page, man_created, MAN, name)

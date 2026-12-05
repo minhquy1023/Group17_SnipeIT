@@ -1,17 +1,18 @@
 """
-ASM8 - 23130138 - Ta Van Huy - Nhom 17 - Snipe-IT.
-Accessory 30, Consumable 25, Component 25 case trong Excel.
-Theo README: case GUI 1-2/module kiem tra rieng; script gom 74 test chuc nang.
-Moi ham test = mot ma Excel; imports dau file, 3 phan chuc nang ro rang.
-Moi test tu tao G17_ co timestamp va cleanup ID rieng, ke ca khi Failed.
+ASM10 - 23130138 - Ta Van Huy - Nhom 17 - Snipe-IT.
+Accessories (32 case), Consumables (27 case), Components (27 case) = 86 Test Cases.
+Trong do 6 case giao dien (01-02 moi chuc nang) kiem tra thu cong; 80 test automation
+bao phu du 8 loai Test Scenario (bao gom State Management va Auth).
+Moi ham test = mot ma Test Case trong Group17_TestCases (sheet 23130138_Huy).
+Moi test tu tao du lieu G17_ co timestamp va tu cleanup ID rieng, ke ca khi Failed.
 
-Cach chay trong Automation Testing Project - Group 17:
-    python -m pytest tests/test_23130138_TaVanHuy.py -v
-Them --headed --slowmo 1000 de xem thao tac cham 1 giay, hoac -k accessory_04.
+Cach chay trong thu muc "Automation Testing Project - Group 17" (da kich hoat .venv):
+    python -m pytest test-scripts/23130138_TaVanHuy_TestScripts -v
+Them --headed --slowmo 1000 de xem thao tac cham 1 giay, hoac -k accessory_28.
 Bao cao: --html=report_Huy.html --self-contained-html --junitxml=report_Huy.xml
 Minh chung: --screenshot on --tracing off --output results_Huy
 Anh truoc cleanup va evidence.json tu luu trong output/screenshots/<ten-test>/.
-ASM8 dung helpers/conftest cua nhom; khong sua cau hinh chung.
+Dung helpers.py va conftest.py cua nhom; khong sua cau hinh chung.
 """
 
 import html
@@ -1054,5 +1055,116 @@ def test_component_24_checkin_partial(inventory):
 
 
 def test_component_25_delete(inventory):
-    """[Component-25] Xóa bản ghi chưa cấp phát."""
+    """[23130138-CMP-25 | Positive] Xóa bản ghi chưa cấp phát."""
     inventory.delete_case()
+
+
+# =====================================================================
+# 5. ASM10 - STATE MANAGEMENT & AUTHENTICATION / AUTHORIZATION
+# =====================================================================
+def _assert_state_refresh_and_back(inventory, prefix):
+    """Helper dung chung cho State Management: F5 reload giu nguyen du lieu, Back khong tao trung."""
+    record = inventory.create(name=inventory.name(prefix))
+    # Buoc 1: Mo trang chi tiet va nhan F5 (reload) -> du lieu phai con nguyen
+    inventory.goto(f'/{inventory.route}/{record["id"]}')
+    inventory.page.reload(wait_until='domcontentloaded')
+    expect(inventory.page.locator('body')).to_contain_text(record['name'])
+    inventory.shot('01_AfterReload')
+    # Buoc 2: Quay lai trang truoc (Back) -> kiem tra danh sach khong bi tao trung ban ghi
+    inventory.page.go_back(wait_until='domcontentloaded')
+    inventory.goto(f'/{inventory.route}')
+    inventory.page.locator('#tableSearch, input[type="search"]').first.fill(record['name'])
+    inventory.page.locator('#tableSearch, input[type="search"]').first.press('Enter')
+    inventory.page.wait_for_timeout(1500)
+    rows = inventory.page.locator(f'table tbody tr:has-text("{record["name"]}")')
+    assert rows.count() == 1, f'Ky vong 1 ban ghi sau Back/Reload, thuc te co {rows.count()}'
+    inventory.shot('02_AfterBackNoDuplicate')
+
+
+def _assert_non_admin_blocked(page: Page, request, route: str):
+    """Helper dung chung cho Authorization: tai khoan thuong (testuser) bi chan truy cap trang tao moi."""
+    folder = Path(request.config.getoption('--output')) / 'screenshots' / request.node.name
+    folder.mkdir(parents=True, exist_ok=True)
+    ctx = page.context.browser.new_context()
+    try:
+        u_page = ctx.new_page()
+        u_page.set_default_timeout(15_000)
+        u_page.set_default_navigation_timeout(30_000)
+        # Dang nhap bang tai khoan thuong testuser/password
+        u_page.goto(f'{BASE_URL}/login', wait_until='domcontentloaded')
+        u_page.get_by_role('textbox', name='Username').fill('testuser')
+        u_page.get_by_role('textbox', name='Password').fill('password')
+        u_page.get_by_role('textbox', name='Password').press('Enter')
+        u_page.wait_for_load_state('domcontentloaded')
+        # Thu mo trang tao moi cua chuc nang -> phai bi chan (403 hoac khong co form tao)
+        resp = u_page.goto(f'{BASE_URL}/{route}/create', wait_until='domcontentloaded')
+        u_page.screenshot(path=str(folder / '99_BeforeCleanup.png'), full_page=True)
+        status = resp.status if resp else 0
+        has_form = u_page.locator('input[name="name"]').count() > 0
+        assert status == 403 or not has_form, (
+            f'testuser van mo duoc /{route}/create (HTTP {status}, has_form={has_form})'
+        )
+    finally:
+        ctx.close()
+
+
+def test_accessory_31_state_refresh_back(inventory):
+    """[23130138-ACC-31 | State Management] F5 trang chi tiet giu nguyen phu kien; Back khong tao trung."""
+    _assert_state_refresh_and_back(inventory, 'StateAcc')
+
+
+def test_accessory_32_auth_non_admin(page: Page, request):
+    """[23130138-ACC-32 | Authentication & Authorization] testuser bi chan khi mo /accessories/create."""
+    _assert_non_admin_blocked(page, request, 'accessories')
+
+
+def test_consumable_26_state_refresh_back(inventory):
+    """[23130138-CON-26 | State Management] F5 trang chi tiet giu nguyen vat tu; Back khong tao trung."""
+    _assert_state_refresh_and_back(inventory, 'StateCon')
+
+
+def test_consumable_27_auth_non_admin(page: Page, request):
+    """[23130138-CON-27 | Authentication & Authorization] testuser bi chan khi mo /consumables/create."""
+    _assert_non_admin_blocked(page, request, 'consumables')
+
+
+def test_component_26_state_multitab_lost_update(inventory):
+    """[23130138-CMP-26 | State Management | Defect: G17-23130138-09]
+    Mo cung 1 linh kien tren 2 tab dong thoi: Tab 1 doi Name va Save; Tab 2 sua Notes va Save.
+    Ky vong Name moi cua Tab 1 khong bi ghi de mat (hoac he thong canh bao xung dot).
+    """
+    record = inventory.create(name=inventory.name('LostUp'))
+    edit_url = f'{BASE_URL}/components/{record["id"]}/edit'
+    # Tab 1 va Tab 2 cung mo form edit du lieu cu
+    tab1 = inventory.page
+    tab1.goto(edit_url, wait_until='domcontentloaded')
+    tab2 = tab1.context.new_page()
+    try:
+        tab2.goto(edit_url, wait_until='domcontentloaded')
+        # Tab 1 doi Name va luu truoc
+        new_name = inventory.name('Tab1NewName')
+        tab1.locator('input[name="name"]').fill(new_name)
+        tab1.locator('button[type="submit"]:has-text("Save")').first.click()
+        tab1.wait_for_load_state('domcontentloaded')
+        record['name'] = new_name
+        # Tab 2 (van giu du lieu cu) chi sua Notes va luu sau
+        notes_loc = tab2.locator('textarea[name="notes"]')
+        if notes_loc.count() > 0:
+            notes_loc.fill('G17_ASM10_Tab2Notes')
+        tab2.locator('button[type="submit"]:has-text("Save")').first.click()
+        tab2.wait_for_load_state('domcontentloaded')
+        # Kiem tra lai Name cuoi cung trong DB
+        tab1.goto(edit_url, wait_until='domcontentloaded')
+        final_name = tab1.locator('input[name="name"]').input_value()
+        record['name'] = final_name
+        inventory.shot('01_AfterTab2Overwrite')
+        assert final_name == new_name, (
+            f'Lost Update (Defect G17-23130138-09): Tab 2 da ghi de Name "{new_name}" thanh "{final_name}"'
+        )
+    finally:
+        tab2.close()
+
+
+def test_component_27_auth_non_admin(page: Page, request):
+    """[23130138-CMP-27 | Authentication & Authorization] testuser bi chan khi mo /components/create."""
+    _assert_non_admin_blocked(page, request, 'components')
