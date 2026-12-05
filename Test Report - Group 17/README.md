@@ -125,4 +125,4 @@ Mã lỗi `#G17-BUG-xx` do từng thành viên tự quản lý trong file test c
 | `TestReport_Group17.html`, `.xml` | Lần 1: toàn bộ 272 test |
 | `TestReport_Group17_rerun.html`, `.xml` | Lần 2: chạy lại test hỏng |
 | `TestReport_Group17_rerun2.html`, `.xml` | Lần 3: chạy lại test lỗi môi trường |
-| `../Envidence - Group17/` | Log 3 lần chạy, 69 ảnh chụp test hỏng, 8 trace tiêu biểu |
+| `../Evidence - Group17/` | Log 3 lần chạy, 69 ảnh chụp test hỏng, 8 trace tiêu biểu |
