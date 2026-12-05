@@ -111,6 +111,7 @@ Tất cả xếp vào "flaky / môi trường", không tính là Failed.
 3. **Không có trace Playwright cho test hỏng** ở lần đầu và lần chạy lại: đường dẫn `--output="..\Test Report - Group 17\ASM10_0512\test-results"` cộng với tên thư mục test dài vượt 260 ký tự (MAX_PATH của Windows). Lần chạy bổ sung dùng đường dẫn tuyệt đối ngắn hơn (`...\ASM10_0512\bs`) thì lưu được trace, xác nhận đúng nguyên nhân. Nếu cần trace làm minh chứng cho test Failed, chạy lại test đó với `--output` ngắn, hoặc bật Long Paths của Windows. Ảnh minh chứng riêng của Huy (`test-results/screenshots/`) vẫn lưu được.
 4. **manufacturer_25** trước đây là xfailed, nay script không còn dùng xfail nên tính là Failed (đúng như docstring "Ky vong FAILED").
 5. **category_26** (trước đây Failed) nay Passed sau khi sửa cho v8.8.6 (PR #43). **manufacturer_24** có thể cần sửa tương tự (mục 4, dòng 16) – chưa sửa vì lần chạy này không được sửa code.
+   Sau khi sửa script cho v8.8.6 (commit 42f8e66), chạy lại manufacturer_24: Passed. Số liệu chính thức lần chạy 05/12 vẫn là 73 Passed / 13 Failed.
 
 ## 7. Chạy bổ sung 17 test Skipped của Huy (tham khảo, ngoài quy trình)
 
