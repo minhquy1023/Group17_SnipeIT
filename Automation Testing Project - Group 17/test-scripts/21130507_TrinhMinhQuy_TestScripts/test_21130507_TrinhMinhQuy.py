@@ -1249,18 +1249,25 @@ def test_manufacturer_23_bulk_delete(page: Page, man_created):
 
 def test_manufacturer_24_delete_used_by_accessory(page: Page, man_created, acc_created):
     """[Manufacturer-24] Xoa nha san xuat dang duoc phu kien su dung.
-    Ky vong FAILED: khao sat ghi nhan thong bao hien "Manufacturer_name" thay ten that."""
+    Chay lai tren v8.8.6 build 27220 (05/12/2026): he thong khoa nut Delete,
+    tooltip 'This item cannot be deleted' -> dung ky vong. Tren v8.8.4-pre nut bam
+    duoc va hien sai ten (xem Note MAN-24)."""
     name = unique_name("Logitech")
     m_create(page, man_created, MAN, name)
     create_accessory(page, acc_created, unique_name("Mouse"), manufacturer=name)
 
     rows = find_in_list(page, name, MAN.url)
-    delete_row(page, rows)
-    message = error_alert(page).inner_text()
-    # Kiem tra "van con" TRUOC, de neu cau thong bao sai thi phan nay van duoc kiem tra
+    expect(rows).to_have_count(1)
+
+    # Bootstrap chuyen title sang data-original-title khi tooltip duoc khoi tao
+    locked = rows.locator(
+        '[title="This item cannot be deleted"], '
+        '[data-original-title="This item cannot be deleted"]'
+    )
+    expect(locked).to_have_count(1)
+
+    # Nha san xuat van con trong danh sach
     expect(find_in_list(page, name, MAN.url)).to_have_count(1)
-    expected = f"{name} still has associated items. Please remove them before deleting this Manufacturer."
-    assert expected in message, f"Thong bao thuc te: {message}"
 
 
 def test_manufacturer_25_delete_used_by_asset_model(page: Page, man_created, man_models):
