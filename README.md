@@ -68,7 +68,7 @@ Group17_SnipeIT/
 │       ├── 23130138_TaVanHuy_TestScripts/
 │       └── 21130420_BuiTrongLinh_TestScripts/
 ├── Test Report - Group 17/              báo cáo chạy Test Suite (HTML, XML, tóm tắt)
-├── Envidence - Group17/                 minh chứng: log, ảnh chụp, trace của test hỏng
+├── Evidence - Group17/                  minh chứng: log, ảnh chụp, trace của test hỏng
 ├── TestCases/                           file Excel test case của từng thành viên (bản ASM6)
 ├── AutomationPlan/                      kế hoạch automation chung của nhóm
 └── Automation/                          script ASM7 của từng thành viên (giữ để đối chiếu)
@@ -134,7 +134,7 @@ python -m pytest --lf -v
 | Báo cáo HTML | `TestReport_Group17.html` (tạo sau lệnh ở mục 8) | Mở bằng trình duyệt: số test Passed/Failed, thời gian, lỗi của từng test |
 | Báo cáo XML | `TestReport_Group17.xml` | Dùng cho công cụ CI hoặc thống kê |
 | Screenshot và trace của test hỏng | `test-results/<tên test>/` | Ảnh `.png` mở trực tiếp; trace mở bằng `python -m playwright show-trace test-results/<tên test>/trace.zip` |
-| Báo cáo các lần chạy của nhóm | `Test Report - Group 17/` và `Envidence - Group17/` trong repo | Đọc `README.md` trong từng thư mục |
+| Báo cáo các lần chạy của nhóm | `Test Report - Group 17/` và `Evidence - Group17/` trong repo | Đọc `README.md` trong từng thư mục |
 | Test Execution Report, log, screenshot, evidence test case | Google Drive **Test Report & Evidence** (link trong `group17.txt`) | Thư mục `01_TestExecutionReport`, `02_Screenshots_Logs`, `03_Evidence_MaSV_HoTen` |
 
 ## Quy trình làm việc với Git

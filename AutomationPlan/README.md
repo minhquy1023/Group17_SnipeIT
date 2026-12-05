@@ -101,7 +101,7 @@ flowchart TD
     H -->|b: lỗi hệ thống| J[Giữ Failed, ghi mã lỗi vào Note]
     H -->|Chưa rõ đúng sai| K[Đưa vào danh sách Q&A]
     I --> C
-    J --> L[Test Report và Envidence]
+    J --> L[Test Report và Evidence]
     K --> L
 ```
 
@@ -144,7 +144,7 @@ Checklist duyệt Pull Request:
 | Sản phẩm | Nội dung |
 |---|---|
 | `Test Report - Group 17/` | Báo cáo HTML, XML của từng lần chạy; bản tóm tắt: tổng số, Pass, Fail, Skipped, thời gian, test hỏng kèm nguyên nhân |
-| `Envidence - Group17/` | Log từng lần chạy, ảnh chụp test hỏng, trace tiêu biểu |
+| `Evidence - Group17/` | Log từng lần chạy, ảnh chụp test hỏng, trace tiêu biểu |
 | File Excel của thành viên | Result, Test date, mã lỗi ở Note, Record of change |
 
 Kết quả được trình bày theo từng lớp (lần chạy chính, chạy lại, kết quả cuối), không gộp nhiều lần chạy thành một con số.
